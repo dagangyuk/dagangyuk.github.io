@@ -117,7 +117,7 @@ form.f{display:grid;gap:14px}
       <div id="gStep" style="display:grid;gap:12px">
         <p style="margin:0">Cukup masuk dengan akun Google. <span class="appName">DagangYuk</span> otomatis membuatkan Google Sheet dan folder foto untuk tokomu di Google Drive-mu sendiri.</p>
         <button class="gbtn" id="gSignBtn" type="button">Masuk dengan Google</button>
-        <p class="hint" style="margin:0">Aplikasi hanya meminta akses ke file yang dibuatnya sendiri, bukan seluruh isi Google Drive-mu.</p>
+        <p class="hint" style="margin:0">Saat diminta izin, <b>centang semua kotak</b>, termasuk izin Google Drive. Aplikasi hanya bisa membuka file yang dibuatnya sendiri, bukan seluruh isi Google Drive-mu.</p>
       </div>
       <div id="gMine" hidden></div>
       <form class="f" id="mkForm" hidden>
@@ -422,7 +422,7 @@ h1,h2,h3,.sname h1,.pd h2,.lhero h1,.lsec h2,.ahead h2{font-family:"Playfair Dis
 .btn.wa{border-radius:999px}
 .ghost{border-radius:999px;border-color:var(--line);background:var(--paper)}
 .f input:not([type=checkbox]):not([type=radio]):not([type=color]),.f textarea,.f select{border-radius:14px;border-color:var(--line);background:var(--cream)}
-.toast{border-radius:999px}
+.toast{border-radius:16px;text-align:center;line-height:1.4}
 /* landing */
 .lhero{background:var(--bg);color:var(--ink);position:relative;overflow:hidden}
 .lgrid>.phone{position:relative}
@@ -610,19 +610,25 @@ const tokOk=()=>!!(gTok&&gTok.t&&gTok.exp>Date.now()+60000);
 const saveTok=()=>ls.set('lk-g',gTok);
 let gisP=null;
 function loadGis(){if(DEMO||!APP.clientId)return Promise.resolve();if(!gisP)gisP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=res;s.onerror=()=>{gisP=null;rej(new Error('gis'))};document.head.append(s)});return gisP}
+const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.file';
+let needConsent=false;
 function signIn(){return new Promise((res,rej)=>{
   if(DEMO){gTok={t:'demo-token',exp:Date.now()+3.6e6};saveTok();return res(gTok.t)}
   if(!APP.clientId||!SERVER){toast('Aplikasi belum selesai dikonfigurasi oleh pemiliknya.',1);return rej(new Error('cfg'))}
   if(!(window.google&&google.accounts&&google.accounts.oauth2)){loadGis().catch(()=>{});toast('Menyiapkan login Google… ketuk sekali lagi.',1);return rej(new Error('gis'))}
   const c=google.accounts.oauth2.initTokenClient({client_id:APP.clientId,scope:SCOPES,
-    callback:r=>{if(r.error){rej(new Error(r.error));return}gTok={t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};saveTok();res(gTok.t)},
+    callback:r=>{if(r.error){rej(new Error(r.error));return}
+      if(!google.accounts.oauth2.hasGrantedAllScopes(r,DRIVE_SCOPE)){needConsent=true;signOut();showScopeHelp();rej(new Error('scope'));return}
+      needConsent=false;gTok={t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};saveTok();res(gTok.t)},
     error_callback:e=>rej(new Error(e&&e.type||'popup'))});
-  c.requestAccessToken({prompt:''})})}
+  c.requestAccessToken({prompt:needConsent?'consent':''})})}
+function showScopeHelp(){toast('Izin Google Drive belum dicentang. Ketuk Masuk dengan Google lagi, lalu centang semua kotak izin.',1)}
 function signOut(){try{if(gTok&&!DEMO&&window.google&&google.accounts)google.accounts.oauth2.revoke(gTok.t,()=>{})}catch(e){}gTok=null;ls.set('lk-g',null)}
 async function gapi(url,opt){
   if(!tokOk())throw new Error('auth');
   const o=opt||{};const r=await fetch(url,{...o,headers:{Authorization:'Bearer '+gTok.t,...(o.headers||{})}});
   if(r.status===401){signOut();throw new Error('auth')}
+  if(r.status===403){const t=await r.clone().text().catch(()=>'');if(/insufficient|scope/i.test(t)){needConsent=true;signOut();throw new Error('scope')}}
   const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error&&j.error.message||'Google API '+r.status);e.status=r.status;throw e}return j}
 const jpost=b=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
 async function driveFolder(name){return(await gapi('https://www.googleapis.com/drive/v3/files?fields=id',jpost({name,mimeType:'application/vnd.google-apps.folder'}))).id}
@@ -649,7 +655,7 @@ function initLanding(){
       $('#gMine').innerHTML=r.shops.length?'<b>Toko kamu</b><div class="mine" style="margin:8px 0 14px">'+r.shops.map(s=>`<a href="${esc(shopLink(s.slug))}#admin">${esc(s.name)}<span class="mut" style="font-weight:500">Kelola →</span></a>`).join('')+'</div><b>Buat toko lain</b>':'';
       $('#gMine').hidden=!r.shops.length;$('#mkForm').hidden=false}
     catch(e){$('#gMine').innerHTML='';$('#gMine').hidden=true;$('#gStep').hidden=false;toast('Gagal terhubung. Periksa koneksi, lalu coba lagi.',1)}};
-  $('#gSignBtn').onclick=async()=>{const b=$('#gSignBtn');b.disabled=true;try{await signIn();await showMine()}catch(e){if(!/cfg|gis/.test(e.message))toast('Masuk dengan Google dibatalkan.',1)}finally{b.disabled=false}};
+  $('#gSignBtn').onclick=async()=>{const b=$('#gSignBtn');b.disabled=true;try{await signIn();await showMine()}catch(e){if(!/cfg|gis|scope/.test(e.message))toast('Masuk dengan Google dibatalkan.',1)}finally{b.disabled=false}};
   if(tokOk())showMine();
   $('#mkForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,name=f.nm.value.trim(),wa=f.wa.value.trim();
     if(name.length<3){toast('Isi nama toko (minimal 3 huruf)',1);f.nm.focus();return}
@@ -670,7 +676,7 @@ function initLanding(){
       $('#mkShop').textContent=link;$('#mkShop').href=link;$('#mkOpen').href=link+'#admin';
       $('#mkWa').href='https://wa.me/?text='+encodeURIComponent(`Belanja di ${name} sekarang bisa online: ${link}`);$('#mkOut').hidden=false;
       ls.set('lk-last','?toko='+res.slug+'#admin');if(DEMO){A.data=null;loadShop()}}
-    catch(err){prog.textContent='';if(err.message==='auth'){toast('Sesi Google berakhir. Masuk lagi.',1);$('#mkForm').hidden=true;$('#gStep').hidden=false}else toast('Gagal membuat toko: '+err.message,1)}
+    catch(err){prog.textContent='';if(err.message==='auth'||err.message==='scope'){if(err.message==='scope')showScopeHelp();else toast('Sesi Google berakhir. Masuk lagi.',1);$('#mkForm').hidden=true;$('#gMine').hidden=true;$('#gStep').hidden=false}else toast('Gagal membuat toko: '+err.message,1)}
     finally{b.disabled=false}});
   $('#mkCopy').onclick=()=>copy($('#mkShop').textContent)}
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Link disalin')}catch(e){toast('Tidak bisa menyalin otomatis. Tekan lama link untuk menyalin.',1)}}
@@ -810,7 +816,7 @@ let A={notOwner:'',data:null,tab:'ord',of:'baru',edit:null,editImg:'',logo:'',in
 function initAdmin(){
   if(!A.inited){A.inited=true;
     loadGis().catch(()=>{});
-    $('#loginBtn').onclick=async()=>{const b=$('#loginBtn');b.disabled=true;A.notOwner='';try{await signIn();renderAdmin();await loadAdmin()}catch(e){if(!/cfg|gis/.test(e.message))toast('Masuk dengan Google dibatalkan.',1)}finally{b.disabled=false}};
+    $('#loginBtn').onclick=async()=>{const b=$('#loginBtn');b.disabled=true;A.notOwner='';try{await signIn();renderAdmin();await loadAdmin()}catch(e){if(!/cfg|gis|scope/.test(e.message))toast('Masuk dengan Google dibatalkan.',1)}finally{b.disabled=false}};
     $('#aOut').onclick=()=>{signOut();A.data=null;renderAdmin()};
     $('#aRefresh').onclick=()=>loadAdmin(true);
     $$('.atabs button').forEach(b=>b.onclick=()=>{A.tab=b.dataset.t;renderAdmin()});
@@ -893,11 +899,11 @@ async function uploadImg(file,max){
     if(DEMO)return await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result));fr.onerror=rej;fr.readAsDataURL(blob)});
     const name=(file.name||'foto').replace(/\.[^.]+$/,'')+'.jpg';
     try{return await driveUpload(blob,name,A.data&&A.data.folderId)}
-    catch(e){if(e.message==='auth')throw e;
+    catch(e){if(e.message==='auth'||e.message==='scope')throw e;
       const folder=await driveFolder('Foto Toko '+((A.data&&A.data.settings.name)||'')+' ('+APPNAME+')');
       if(await adm({op:'setFolder',folderId:folder})&&A.data)A.data.folderId=folder;
       return await driveUpload(blob,name,folder)}}
-  catch(e){if(e.message==='auth'){toast('Sesi Google berakhir. Silakan masuk lagi.',1);renderAdmin()}else toast('Foto gagal diunggah',1);return''}}
+  catch(e){if(e.message==='scope'){showScopeHelp();renderAdmin()}else if(e.message==='auth'){toast('Sesi Google berakhir. Silakan masuk lagi.',1);renderAdmin()}else toast('Foto gagal diunggah',1);return''}}
 const COLORS=['#1d2b5c','#e8603f','#f39a5e','#5a74c4','#d9708a','#3f9a7c','#8a63c4','#c9473f','#222222'];
 function renderSettings(){const s=A.data.settings,f=$('#sForm');if(f.dataset.ld==='1')return;f.dataset.ld='1';
   f.name.value=s.name||'';f.wa.value=s.wa||'';f.tagline.value=s.tagline||'';f.payment.value=s.payment||'';f.useDate.checked=!!s.useDate;f.minDays.value=String(s.minDays||0);
