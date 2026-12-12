@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DagangYuk: toko online gratis untuk UMKM</title>
+<meta name="description" content="Buat toko online gratis untuk UMKM. Katalog produk, keranjang, pesanan langsung ke WhatsApp. Data tersimpan di Google Sheets milikmu sendiri.">
+<meta name="theme-color" content="#eef4fe">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DagangYuk">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&family=Great+Vibes&display=swap" rel="stylesheet">
+<script>
+/* ===== PENGATURAN APLIKASI (diisi pemilik aplikasi, lihat PANDUAN.md) =====
+   server      : URL aplikasi web server pusat Apps Script (berakhiran /exec)
+   clientId    : OAuth Client ID dari Google Cloud
+   serverEmail : email akun Google pemilik server pusat */
+window.LAPAK = { name: "DagangYuk", server: "https://script.google.com/macros/s/AKfycbwM7MD5o9p-gnt1Qv5aq-AndyTN6_13o-5iGLG4RXQzzGf2qClKYGRycxJZhbEiUdaQ/exec", clientId: "376792454501-jqrdmi5n51uei6m9m683fg1e9ag9tn68.apps.googleusercontent.com", serverEmail: "apps.rismandroid@gmail.com" };
+</script>
+<style>
+/* VOICE: lugas, hangat, untuk pedagang kecil; katalog cetak yang rapi
+   IDEA: halaman katalog majalah, petak foto berpasangan dengan petak info
+   PICTURE: grid petak produk berwarna dengan harga besar berwarna toko
+   COLOUR+TYPE: putih, krem, abu-biru, abu tua; aksen = warna pilihan toko; Poppins
+   LAYOUT: kepala toko, grid, bilah keranjang melekat; admin dalam tab */
+:root{color-scheme:light;--bg:#efefef;--paper:#fff;--ink:#1c1c1c;--mut:#76767a;--line:#e3e3e3;--acc:#e5332a;--acct:#e5332a;--on:#fff;--soft:#f6f3ee;--grn:#7fae2c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Poppins",system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
+button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(3vw,12px,env(safe-area-inset-left))}
+.mut{color:var(--mut)}[hidden]{display:none!important}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;background:var(--acc);color:var(--on);font-weight:700;border-radius:6px;padding:12px 20px;min-height:48px;text-decoration:none}
+.btn:disabled{opacity:.45}.btn.wa{background:#1fae54;color:#fff}.btn.full{width:100%}
+.ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--line);background:var(--paper);border-radius:6px;padding:8px 14px;min-height:42px;font-weight:600;text-decoration:none}
+.del{color:#c4231b}
+.card{background:var(--paper);box-shadow:0 14px 34px rgba(0,0,0,.07)}
+.toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--paper);font-weight:600;padding:11px 18px;border-radius:6px;z-index:50;max-width:92vw;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.toast.err{background:#c4231b;color:#fff}
+form.f{display:grid;gap:14px}
+.f label,.lab{display:grid;gap:5px;font-weight:600;font-size:14px}
+.f input:not([type=checkbox]):not([type=radio]):not([type=color]),.f textarea,.f select{border:1.5px solid var(--line);background:var(--paper);border-radius:6px;padding:10px 12px;font-size:16px;font-weight:400;min-height:46px;width:100%}
+.f input:focus,.f textarea:focus,.f select:focus{border-color:var(--acc);outline:none}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:480px){.row2{grid-template-columns:minmax(0,1fr)}}
+.chk{display:flex!important;grid-template-columns:none;align-items:center;gap:10px;font-weight:500!important}
+.chk input{width:22px;height:22px;accent-color:var(--acc)}
+.hint{font-size:12px;color:var(--mut);font-weight:400}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<!-- ================= LANDING ================= -->
+<style>
+.lhero{background:#1c1c1c;color:#fff;padding:clamp(28px,6vw,64px) 0}
+.lgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(20px,4vw,48px);align-items:center}
+@media(max-width:820px){.lgrid{grid-template-columns:minmax(0,1fr)}}
+.lbrand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;margin-bottom:22px}
+.lbrand img{width:40px;height:40px;border-radius:10px}
+.lhero h1{font-size:clamp(32px,5.4vw,52px);font-weight:800;letter-spacing:-.02em}
+.lhero p{font-size:17px;opacity:.85;max-width:34em}
+.lhero .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.lhero .ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+.phone{justify-self:center;width:min(300px,80vw);aspect-ratio:9/17;border-radius:34px;background:#fff;border:10px solid #333;overflow:hidden;display:grid;grid-template-rows:auto 1fr;box-shadow:0 30px 60px rgba(0,0,0,.45);color:#1c1c1c}
+.phone .ph{padding:14px 14px 10px;border-bottom:2px solid #e5332a;font-weight:800;font-size:15px}
+.phone .ph small{display:block;font-weight:500;color:#888;font-size:11px}
+.phone .tl{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr}
+.phone .tl div{padding:6px 6px 8px;min-height:0;font-size:11px;font-weight:700;display:flex;flex-direction:column;justify-content:flex-end}
+.phone .tl b{color:#e5332a;font-size:15px}
+.phone .tl img{width:100%;flex:1;min-height:0;object-fit:cover;border-radius:10px;margin-bottom:6px;display:block}
+.lsec{padding:clamp(28px,5vw,56px) 0}
+.lsec h2{font-size:clamp(24px,3.6vw,34px);font-weight:800;margin-bottom:18px}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.feat div{background:var(--paper);padding:18px;border-top:3px solid #e5332a}
+.feat b{display:block;font-size:16px;margin-bottom:4px}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.steps li{counter-increment:s;background:var(--paper);padding:16px 16px 16px 64px;position:relative}
+.steps li::before{content:counter(s);position:absolute;left:16px;top:14px;width:34px;height:34px;border-radius:50%;background:#e5332a;color:#fff;display:grid;place-items:center;font-weight:800}
+.steps code{background:var(--soft);padding:1px 6px;border-radius:4px;font-size:13px;overflow-wrap:anywhere}
+.mk{padding:20px;display:grid;gap:14px}
+.out{display:grid;gap:10px;background:var(--soft);padding:14px;border-radius:6px}
+.out a{overflow-wrap:anywhere;font-weight:600}
+.lfoot{padding-block:24px 40px;font-size:13px;color:var(--mut)}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;border:1.5px solid var(--line);border-radius:6px;background:var(--paper);font-weight:700;font-size:16px}
+.gbtn::before{content:"";width:20px;height:20px;border-radius:50%;background:conic-gradient(#ea4335 0 25%,#fbbc05 0 50%,#34a853 0 75%,#4285f4 0)}
+.gbtn:disabled{opacity:.5}
+.mine{display:grid;gap:8px}.mine a{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 14px;border:1.5px solid var(--line);border-radius:6px;text-decoration:none;font-weight:700}
+</style>
+<div id="vLand" hidden>
+  <section class="lhero"><div class="wrap lgrid">
+    <div>
+      <div class="lbrand"><img src="icons/icon-192.png" alt="" width="40" height="40"><span class="appName">DagangYuk</span></div>
+      <p class="kick">Toko online gratis</p>
+      <h1>Untuk UMKM, datanya milikmu sendiri.</h1>
+      <p>Katalog produk, keranjang belanja, dan pesanan yang langsung masuk ke WhatsApp. Semua produk, pesanan, dan foto tersimpan di Google Sheets dan Google Drive milikmu. Bisa dipasang di HP seperti aplikasi.</p>
+      <div class="acts"><a class="btn" href="#buat">Buat toko gratis</a><a class="ghost" href="?toko=demo">Lihat contoh toko</a></div>
+    </div>
+    <div class="phone" aria-hidden="true"><div class="ph">Warung Bu Tini<small>Pesan mudah, langsung ke WhatsApp</small></div>
+      <div class="tl"><div><img src="img/contoh-keripik.jpg" alt="Keripik balado" loading="lazy">Keripik balado<b>Rp12.000</b></div><div><img src="img/contoh-sambal.jpg" alt="Sambal roa" loading="lazy">Sambal roa<b>Rp35.000</b></div><div><img src="img/contoh-nastar.jpg" alt="Kue nastar" loading="lazy">Kue nastar<b>Rp55.000</b></div><div><img src="img/contoh-rempeyek.jpg" alt="Rempeyek" loading="lazy">Rempeyek<b>Rp15.000</b></div><div><img src="img/contoh-kopi.jpg" alt="Kopi bubuk" loading="lazy">Kopi bubuk<b>Rp28.000</b></div><div><img src="img/contoh-madu.jpg" alt="Madu hutan" loading="lazy">Madu hutan<b>Rp65.000</b></div></div></div>
+  </div></section>
+  <section class="lsec"><div class="wrap">
+    <p class="kick c">Dibuat dengan cinta</p><h2 class="c">Yang kamu dapat</h2>
+    <div class="feat">
+      <div><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 21V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg></span><b>Gratis selamanya</b>Tanpa biaya bulanan, tanpa potongan penjualan. Cukup akun Google.</div>
+      <div><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><b>Data milikmu</b>Produk dan pesanan ada di Google Sheets-mu. Bisa dibuka, diedit, dan diunduh kapan saja.</div>
+      <div><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg></span><b>Pesanan ke WhatsApp</b>Pembeli pilih produk, isi keranjang, lalu pesanan terkirim ke WA kamu.</div>
+      <div><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></span><b>Stok otomatis</b>Setiap pesanan mengurangi stok. Pesanan dibatalkan, stok kembali.</div>
+      <div><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></span><b>Pasang 1 menit</b>Cukup masuk dengan akun Google. Tidak perlu mengerti IT.</div>
+      <div><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></span><b>Kelola dari HP</b>Tambah produk, upload foto, atur pesanan dan stok dari HP.</div>
+      <div><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg></span><b>Jadi aplikasi</b>Toko bisa dipasang di layar utama HP pembeli dan penjual.</div>
+    </div>
+  </div></section>
+  <section class="lsec" id="buat" style="padding-top:0"><div class="wrap">
+    <p class="kick c">Mulai sekarang</p><h2 class="c">Buat toko dalam 1 menit</h2>
+    <div class="card mk">
+      <div id="gStep" style="display:grid;gap:12px">
+        <p style="margin:0">Cukup masuk dengan akun Google. <span class="appName">DagangYuk</span> otomatis membuatkan Google Sheet dan folder foto untuk tokomu di Google Drive-mu sendiri.</p>
+        <button class="gbtn" id="gSignBtn" type="button">Masuk dengan Google</button>
+        <p class="hint" style="margin:0">Saat diminta izin, <b>centang semua kotak</b>, termasuk izin Google Drive. Aplikasi hanya bisa membuka file yang dibuatnya sendiri, bukan seluruh isi Google Drive-mu.</p>
+      </div>
+      <div id="gMine" hidden></div>
+      <form class="f" id="mkForm" hidden>
+        <p class="hint" style="margin:0" id="gWho"></p>
+        <label>Nama toko<input name="nm" maxlength="60" placeholder="Contoh: Warung Bu Tini" autocomplete="organization"></label>
+        <label>No. WhatsApp untuk menerima pesanan<input name="wa" type="tel" inputmode="tel" maxlength="20" placeholder="08xxxxxxxxxx"></label>
+        <button class="btn full" id="mkBtn">Buat toko</button>
+        <p class="hint" id="mkProg" style="margin:0" aria-live="polite"></p>
+      </form>
+      <div class="out" id="mkOut" hidden>
+        <b style="font-size:17px">Tokomu sudah jadi!</b>
+        <div><b>Link toko untuk pembeli</b><br><a id="mkShop" target="_blank"></a></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" id="mkOpen">Tambah produk sekarang</a><button class="ghost" id="mkCopy" type="button">Salin link toko</button><a class="ghost" id="mkWa" target="_blank" rel="noopener">Bagikan ke WhatsApp</a></div>
+        <p class="hint" style="margin:0">Simpan link ini. Untuk mengelola toko nanti, buka link toko, gulir ke bawah, lalu ketuk <b>Kelola toko</b>. Pasang juga aplikasinya di HP supaya lebih cepat.</p>
+      </div>
+    </div>
+  </div></section>
+  <footer class="wrap lfoot">Data tokomu tersimpan di Google Drive milikmu sendiri. Server <span class="appName">DagangYuk</span> hanya diberi akses ke Google Sheet toko untuk menampilkan katalog dan mencatat pesanan. <a href="privasi.html" class="privLink">Kebijakan privasi</a>.</footer>
+</div>
+
+<!-- ================= TOKO ================= -->
+<style>
+.demo{background:#fff1cf;color:#5a4300;font-size:13px;text-align:center;padding:6px 12px}
+.closed{background:#4a5258;color:#fff;text-align:center;padding:8px 12px;font-weight:600}
+.top{background:var(--paper);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.tin{display:flex;align-items:center;gap:14px;padding-block:16px}
+.slogo{width:clamp(46px,9vw,60px);height:clamp(46px,9vw,60px);border-radius:12px;object-fit:cover;flex:none;background:var(--soft)}
+.sini{display:grid;place-items:center;font-weight:800;font-size:24px;background:var(--acc);color:var(--on)}
+.sname h1{font-size:clamp(20px,4vw,30px);font-weight:800;letter-spacing:-.01em;border-bottom:2px solid var(--acc);padding-bottom:3px;display:inline-block}
+.sname p{margin:3px 0 0;color:var(--mut);font-size:13px}
+.tact{margin-left:auto;display:flex;gap:6px;align-items:center}
+.cartb{position:relative;width:48px;height:48px;border-radius:50%;border:1.5px solid var(--line);background:var(--paper);display:grid;place-items:center;text-decoration:none}
+.cartb span{position:absolute;top:-4px;right:-4px;background:var(--acc);color:var(--on);font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:99px;display:grid;place-items:center;padding:0 5px}
+.inst{font-size:13px;padding:6px 12px;min-height:40px}
+#vCat{padding-block:16px 40px}
+.tools{display:flex;gap:8px;margin-bottom:10px}
+.tools input{flex:1;border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:10px 14px;font-size:16px;min-height:46px}
+.cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:6px;scrollbar-width:none}
+.cats button{flex:none;border:1.5px solid var(--line);background:var(--paper);border-radius:99px;padding:6px 14px;min-height:38px;font-weight:600;font-size:13px}
+.cats button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#status{margin:6px 0;color:var(--mut)}
+.mag{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:820px){.mag{grid-template-columns:minmax(0,1fr)}}
+.it{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);text-decoration:none;color:inherit;min-height:230px;position:relative}
+.im{position:relative;display:grid;place-items:center;overflow:hidden;background:var(--ib)}
+.im img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;transition:transform .4s}
+.it:hover .im img{transform:scale(1.04)}
+.ini{font-size:64px;font-weight:800;color:var(--it);opacity:.2}
+.bdg{position:absolute;top:12px;right:12px;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px;z-index:1}
+.bdg.sale{background:#e5332a}.bdg.new{background:var(--grn)}.bdg.laris{background:#f0a000}.bdg.out{background:#555;width:auto;padding:0 12px;border-radius:99px;height:30px}
+.tx{background:var(--tb);color:var(--tc);padding:18px 16px 16px;display:flex;flex-direction:column;gap:6px}
+.tx b{font-size:15px;font-weight:700;line-height:1.25}
+.tx .sku{font-size:11px;opacity:.75}
+.tx .pr{color:var(--pc);font-weight:800;font-size:clamp(19px,2.4vw,25px);line-height:1;white-space:nowrap}
+.old{text-decoration:line-through;opacity:.55;font-weight:600;font-size:13px;white-space:nowrap}
+.tx .ds{font-size:12px;opacity:.72;margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tx .go{margin-top:auto;padding-top:8px;font-size:13px;font-weight:700;color:var(--pc)}
+.it.sold .im{filter:grayscale(1);opacity:.6}
+.p0{--ib:#fff;--tb:#ebe4da;--tc:#1c1c1c;--pc:#b4261f;--it:#8a7a63}
+.p1{--ib:#fff;--tb:#c9d4d7;--tc:#1c1c1c;--pc:#b4261f;--it:#5c7178}
+.p2{--ib:#e5dacb;--tb:#fff;--tc:var(--ink);--pc:var(--acct);--it:#8a7a63}
+.p3{--ib:#fff;--tb:#4a5258;--tc:#f4f4f4;--pc:#ffb3ad;--it:#4a5258}
+.p4{--ib:#fff;--tb:#c6cddb;--tc:#1c1c1c;--pc:#b4261f;--it:#5d6680}
+.p5{--ib:#fff;--tb:#d3d3d3;--tc:#1c1c1c;--pc:#b4261f;--it:#666}
+@media(max-width:820px){.mag .it:nth-child(even){direction:rtl}.mag .it:nth-child(even)>*{direction:ltr}}
+@media(min-width:821px){.mag .it:nth-child(4n+3),.mag .it:nth-child(4n+4){direction:rtl}.mag .it:nth-child(4n+3)>*,.mag .it:nth-child(4n+4)>*{direction:ltr}}
+.emp{background:var(--paper);padding:40px 20px;text-align:center}
+.buyers{margin-top:24px;padding:20px}
+.bh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px;border-bottom:2px solid var(--acc);padding-bottom:8px}
+.bh h2{font-size:20px;font-weight:800;font-style:italic}
+.blist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:0 20px}
+.bi{display:flex;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.av{flex:none;width:36px;height:36px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:800;color:var(--acct)}
+.bi b{display:block}.bi span{font-size:13px}.bi time{display:block;font-size:12px;color:var(--mut)}
+.ok{font-size:11px;font-weight:700;color:#fff;background:var(--grn);padding:1px 8px;border-radius:99px;margin-left:6px}
+.sfoot{text-align:center;font-size:12px;color:var(--mut);padding:26px 12px 18px}
+.sfoot a{font-weight:700}
+.cbar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--ink);color:var(--paper);padding:10px max(3vw,12px) calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px}
+.cbar div{flex:1;line-height:1.3}.cbar b{font-size:18px;white-space:nowrap}
+</style>
+<div id="vShop" hidden>
+  <div class="demo" id="demoBar" hidden>Ini toko contoh. Pesanan tidak benar-benar terkirim. <a href="#admin">Coba menu kelola</a>.</div>
+  <div class="closed" id="closedBar" hidden>Toko sedang tutup. Kamu masih bisa melihat katalog.</div>
+  <header class="top"><div class="wrap tin">
+    <a href="#" id="sLogoW" style="display:contents"><span class="slogo sini" id="sIni">T</span><img class="slogo" id="sLogo" alt="" hidden></a>
+    <div class="sname"><h1 id="sName">Toko</h1><p id="sTag"></p></div>
+    <div class="tact"><button class="ghost inst" id="instBtn" hidden>Pasang aplikasi</button>
+      <a class="cartb" href="#keranjang" aria-label="Keranjang"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span id="cCount" hidden>0</span></a></div>
+  </div></header>
+
+  <main class="wrap" id="vCat">
+    <div class="tools"><input id="q" type="search" placeholder="Cari produk…" aria-label="Cari produk"></div>
+    <div class="cats" id="cats"></div>
+    <p id="status">Memuat toko…</p>
+    <div class="mag card" id="grid"></div>
+    <div class="emp" id="empty" hidden><h3>Belum ada produk</h3><p class="mut">Coba lagi nanti.</p></div>
+    <section class="buyers card" id="buyers" hidden><div class="bh"><div><p class="kick">Terima kasih</p><h2>Pemesan terbaru</h2></div><span class="mut" id="bCount"></span></div><ol class="blist" id="blist"></ol></section>
+  </main>
+
+<style>
+#vProd,#vCart{padding-block:16px 120px}
+.back{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:600;margin-bottom:10px;min-height:40px}
+.pd{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+.pd .im{min-height:340px}
+@media(max-width:820px){.pd{grid-template-columns:minmax(0,1fr)}.pd .im{min-height:250px}}
+.pd .im .ini{font-size:120px}
+.pd .tx{padding:24px 22px;gap:8px}
+.pd h2{font-size:clamp(24px,3.6vw,34px);font-weight:800}
+.pd .prr{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.pd .pr{color:var(--pc);font-weight:800;font-size:clamp(30px,5vw,42px);line-height:1}
+.pd .ds{white-space:pre-line;opacity:.9}
+.buy{padding:20px;margin-top:2px;display:grid;gap:14px}
+.qty{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.qty button{width:46px;height:46px;border-radius:6px;border:1.5px solid var(--line);background:var(--paper);font-size:22px;font-weight:700}
+.qty button:disabled{opacity:.35}
+.qty input{width:74px;height:46px;text-align:center;font-weight:800;font-size:18px;border:1.5px solid var(--line);border-radius:6px;background:var(--paper)}
+.qty .sub{margin-left:auto;font-weight:800;font-size:20px;color:var(--acct);white-space:nowrap}
+.bact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.sec{padding:20px;margin-bottom:14px}
+.sec h3{font-size:18px;font-weight:800;font-style:italic;border-bottom:2px solid var(--acc);padding-bottom:6px;margin-bottom:12px}
+.ci{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ci .th{width:56px;height:56px;border-radius:6px;overflow:hidden;position:relative;background:var(--soft);display:grid;place-items:center;font-weight:800;color:var(--mut)}
+.ci .th .ini,.pr2 .th .ini{font-size:22px;opacity:.6}
+.ci .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ci .qty button{width:36px;height:36px;font-size:18px}.ci .qty input{width:50px;height:36px;font-size:15px}
+.ci .rm{border:0;background:none;color:var(--mut);font-size:13px;text-decoration:underline;padding:4px 0}
+.tot{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;font-weight:800;margin-top:12px}
+.tot span:last-child{color:var(--acct)}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:6px}
+.opts label{display:block;position:relative}.opts input{position:absolute;opacity:0;pointer-events:none}
+.opts span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;border:1.5px solid var(--line);border-radius:6px;font-weight:600;padding:6px 10px;font-size:14px;cursor:pointer}
+.opts input:checked+span{border-color:var(--acc);background:var(--acc);color:var(--on)}
+.opts input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.done{text-align:center}
+.code{font-size:30px;font-weight:800;color:var(--acct);margin:0}
+.sum{background:var(--soft);border-radius:6px;padding:12px 14px;text-align:left;margin:12px 0;display:grid;gap:4px;font-size:14px}
+.pay{white-space:pre-line;text-align:left;border:1.5px dashed var(--line);border-radius:6px;padding:12px 14px;font-size:14px;margin-bottom:12px}
+</style>
+  <main class="wrap" id="vProd" hidden>
+    <a class="back" href="#">← Katalog</a>
+    <div class="pd card" id="pBox"><div class="im" id="pImg"></div>
+      <div class="tx"><span class="sku" id="pCat"></span><h2 id="pName"></h2><div class="prr"><span class="pr" id="pPrice"></span><span class="old" id="pOld"></span></div>
+        <span style="font-weight:600;font-size:14px" id="pLeft"></span><p class="ds" id="pDesc"></p></div></div>
+    <div class="buy card">
+      <div class="qty"><button type="button" id="qMinus" aria-label="Kurangi">−</button><input id="qv" type="number" min="1" inputmode="numeric" aria-label="Jumlah"><button type="button" id="qPlus" aria-label="Tambah">+</button><span class="sub" id="qSub"></span></div>
+      <div class="bact"><button class="ghost" id="addBtn" style="min-height:48px">+ Keranjang</button><button class="btn" id="buyBtn">Pesan sekarang</button></div>
+    </div>
+  </main>
+
+  <main class="wrap" id="vCart" hidden>
+    <a class="back" href="#">← Lanjut belanja</a>
+    <section class="sec card" id="cSec"><h3>Keranjang</h3><div id="cItems"></div><div class="tot"><span>Total</span><span id="cTot"></span></div></section>
+    <section class="sec card" id="coSec">
+      <h3>Data pemesan</h3>
+      <form class="f" id="coForm" novalidate>
+        <div class="lab">Cara pengiriman *<div class="opts" id="dOpts" role="radiogroup" aria-label="Cara pengiriman"></div></div>
+        <label id="adW" hidden>Alamat lengkap *<textarea name="ad" rows="2" maxlength="300" placeholder="Jalan, nomor, RT/RW, patokan"></textarea></label>
+        <label id="dtW">Tanggal kirim / ambil *<input name="dt" type="date"></label>
+        <div class="row2"><label>Nama *<input name="nm" maxlength="60" autocomplete="name"></label>
+          <label>No. HP / WhatsApp *<input name="hp" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="08xxxxxxxxxx"></label></div>
+        <label>Catatan (opsional)<textarea name="nt" rows="2" maxlength="300"></textarea></label>
+        <button class="btn full" id="coBtn">Kirim pesanan</button>
+        <p class="hint" style="margin:0">No. HP, alamat dan catatan hanya terlihat oleh penjual.</p>
+      </form>
+    </section>
+    <section class="sec card done" id="doneSec" hidden>
+      <p class="mut" style="margin:0">Pesanan tercatat. Kode pesanan</p><p class="code" id="dCode"></p>
+      <a class="btn wa full" id="dWa" target="_blank" rel="noopener" hidden style="margin-top:12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.7 11.7 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3z"/></svg>Kirim pesanan ke WhatsApp penjual</a>
+      <p class="hint" id="dWaT"></p>
+      <div class="sum" id="dSum"></div>
+      <div class="pay" id="dPay" hidden></div>
+      <a class="ghost" href="#">Kembali ke katalog</a>
+    </section>
+  </main>
+  <footer class="sfoot"><a href="#admin">Kelola toko</a> (khusus pemilik)<br>Toko ini dibuat gratis dengan <a href="./" id="footLink"><span class="appName">DagangYuk</span></a>. Buat tokomu sendiri.</footer>
+  <div class="cbar" id="cbar" hidden><div><span id="cbN"></span><br><b id="cbT"></b></div><a class="btn" href="#keranjang" style="background:var(--acc)">Lihat keranjang</a></div>
+</div>
+
+<!-- ================= KELOLA ================= -->
+<style>
+#vAdm{padding-block:16px 60px}
+.login{max-width:380px;margin:30px auto;padding:24px}
+.atabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:14px;overflow-x:auto}
+.atabs button{border:0;background:none;padding:10px 14px;font-weight:700;border-bottom:3px solid transparent;margin-bottom:-2px;min-height:46px;white-space:nowrap}
+.atabs button[aria-selected=true]{border-color:var(--acc);color:var(--acct)}
+.ahead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.ahead h2{font-size:22px;font-weight:800}.ahead .sp{flex:1}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+@media(max-width:600px){.kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi div{background:var(--paper);padding:12px 14px}.kpi b{display:block;font-size:22px;font-weight:800;line-height:1.2}.kpi span{font-size:12px;color:var(--mut)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chips button{border:1.5px solid var(--line);background:var(--paper);border-radius:99px;padding:5px 12px;min-height:36px;font-weight:600;font-size:13px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.olist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ord{background:var(--paper);padding:14px;border-left:4px solid var(--line)}
+.ord.baru{border-left-color:var(--acc)}.ord.diproses{border-left-color:#f0a000}.ord.selesai{border-left-color:var(--grn)}.ord.batal{opacity:.55}
+.oh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.oh time{margin-left:auto;font-size:12px;color:var(--mut)}
+.tag{font-size:11px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--soft)}
+.tag.baru{background:var(--acc);color:var(--on)}.tag.diproses{background:#f0a000;color:#1c1c1c}.tag.selesai{background:var(--grn);color:#fff}
+.oi{margin:8px 0;font-size:14px}.om{font-size:13px;display:grid;gap:2px}
+.oa{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}.oa .ghost{min-height:38px;padding:6px 12px;font-size:13px}
+.plist{display:grid;gap:8px}
+.pr2{background:var(--paper);display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px 12px;align-items:center;padding:10px}
+.pr2>div:last-child{grid-column:2;justify-content:flex-start!important}
+@media(min-width:700px){.pr2{grid-template-columns:64px minmax(0,1fr) auto}.pr2>div:last-child{grid-column:auto;justify-content:flex-end!important}}
+.pr2 .th{width:64px;height:64px;border-radius:6px;overflow:hidden;position:relative;background:var(--soft);display:grid;place-items:center;font-weight:800;color:var(--mut)}
+.pr2 .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pr2 .m{font-size:12px;color:var(--mut)}
+.pr2.hid{opacity:.55}
+.pedit{padding:18px;margin-bottom:14px}
+.ph2{display:flex;gap:12px;align-items:center}
+.ph2 .th{width:96px;height:96px;flex:none;border-radius:8px;overflow:hidden;position:relative;background:var(--soft);display:grid;place-items:center;color:var(--mut);font-size:12px;text-align:center}
+.ph2 .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dl{display:grid;gap:6px}
+.dl div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.dl input[type=text]{min-height:42px!important}
+.share{display:grid;gap:10px;background:var(--soft);padding:14px;border-radius:6px}
+.share a{overflow-wrap:anywhere;font-weight:600}
+#qr svg{width:160px;height:160px;background:#fff;padding:6px;border-radius:6px}
+.colors{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.colors button{width:34px;height:34px;border-radius:50%;border:2px solid var(--paper);box-shadow:0 0 0 1.5px var(--line)}
+.colors input{width:46px;height:38px;border:0;background:none;padding:0}
+</style>
+<div id="vAdm" hidden><div class="wrap">
+  <div class="card login" id="aLogin">
+    <h2 style="font-size:22px;font-weight:800;margin-bottom:4px">Kelola toko</h2><p class="mut" style="margin:0 0 14px" id="aLoginName"></p>
+    <button class="gbtn" id="loginBtn" type="button">Masuk dengan Google</button>
+    <p class="hint" id="aLoginNote">Masuk dengan akun Google pemilik toko.</p>
+    <a class="ghost" href="#" style="margin-top:6px">← Lihat toko</a>
+  </div>
+  <div id="aMain" hidden>
+    <div class="ahead"><h2 id="aName"></h2><span class="sp"></span><button class="ghost" id="aRefresh">Muat ulang</button><a class="ghost" href="#">Lihat toko</a><button class="ghost" id="aOut">Keluar</button></div>
+    <div class="atabs" role="tablist"><button role="tab" data-t="ord" aria-selected="true">Pesanan <span id="nNew"></span></button><button role="tab" data-t="prd" aria-selected="false">Produk</button><button role="tab" data-t="set" aria-selected="false">Pengaturan</button></div>
+    <section id="tOrd">
+      <div class="kpi" id="kpi"></div>
+      <div class="chips" id="oF"><button data-f="baru" aria-pressed="true">Baru</button><button data-f="diproses" aria-pressed="false">Diproses</button><button data-f="selesai" aria-pressed="false">Selesai</button><button data-f="batal" aria-pressed="false">Batal</button><button data-f="all" aria-pressed="false">Semua</button></div>
+      <ul class="olist" id="olist"></ul>
+    </section>
+    <section id="tPrd" hidden>
+      <div class="card pedit" id="pEdit" hidden>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:12px" id="peTitle">Produk baru</h3>
+        <form class="f" id="peForm">
+          <div class="ph2"><div class="th" id="peImg">Belum ada foto</div><div style="display:grid;gap:6px"><label class="ghost" style="cursor:pointer">Pilih foto<input type="file" id="peFile" accept="image/*" hidden></label><button type="button" class="ghost del" id="peNoImg" hidden>Hapus foto</button><span class="hint" id="peImgS">Foto disimpan di Google Drive-mu.</span></div></div>
+          <label>Nama produk *<input name="name" maxlength="100" required></label>
+          <div class="row2"><label>Harga (Rp) *<input name="price" type="number" min="0" step="100" inputmode="numeric" required></label><label>Harga coret<input name="priceOld" type="number" min="0" step="100" inputmode="numeric" placeholder="opsional"></label></div>
+          <div class="row2"><label>Stok<input name="stock" type="number" min="0" step="1" inputmode="numeric" placeholder="kosong = tidak dibatasi"><span class="hint" id="peStockH"></span></label><label>Satuan<input name="unit" maxlength="15" placeholder="pcs"></label></div>
+          <div class="row2"><label>Kategori<input name="cat" maxlength="40" list="catList" placeholder="opsional"></label><label>Label<select name="badge"><option value="">Tanpa label</option><option value="new">New</option><option value="sale">Sale</option><option value="laris">Laris</option></select></label></div>
+          <datalist id="catList"></datalist>
+          <label>Keterangan<textarea name="desc" rows="3" maxlength="1000"></textarea></label>
+          <label class="chk"><input type="checkbox" name="show" checked> Tampilkan di toko</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="peSave">Simpan produk</button><button type="button" class="ghost" id="peCancel">Batal</button></div>
+        </form>
+      </div>
+      <div class="ahead"><span class="mut" id="pCount"></span><span class="sp"></span><button class="btn" id="pNew">+ Tambah produk</button></div>
+      <div class="plist" id="plist"></div>
+    </section>
+    <section id="tSet" hidden>
+      <div class="card sec"><h3>Link toko</h3><div class="share"><div><b>Untuk pembeli</b><br><a id="shLink" target="_blank"></a></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="shCopy">Salin link</button><a class="ghost" id="shWa" target="_blank" rel="noopener">Bagikan ke WhatsApp</a><button class="ghost" id="shQr">Tampilkan QR</button><a class="ghost" id="shSheet" target="_blank" rel="noopener">Buka Google Sheets</a></div><div id="qr"></div></div></div>
+      <div class="card sec"><h3>Toko</h3>
+        <form class="f" id="sForm">
+          <div class="ph2"><div class="th" id="sLogoP">Logo</div><div style="display:grid;gap:6px"><label class="ghost" style="cursor:pointer">Pilih logo<input type="file" id="sLogoF" accept="image/*" hidden></label><button type="button" class="ghost del" id="sLogoX" hidden>Hapus logo</button></div></div>
+          <div class="row2"><label>Nama toko<input name="name" maxlength="60"></label><label>No. WhatsApp penjual<input name="wa" type="tel" inputmode="tel" maxlength="20" placeholder="08xxxxxxxxxx"></label></div>
+          <label>Slogan<input name="tagline" maxlength="120"></label>
+          <div class="lab">Warna toko<div class="colors" id="colors"></div></div>
+          <label>Info pembayaran<textarea name="payment" rows="3" maxlength="600" placeholder="Contoh: Transfer BCA 1234567890 a.n. Tini. QRIS tersedia."></textarea><span class="hint">Tampil ke pembeli setelah memesan.</span></label>
+          <div class="lab">Cara pengiriman<div class="dl" id="dList"></div><button type="button" class="ghost" id="dAdd" style="justify-self:start">+ Tambah pilihan</button><span class="hint">Centang "alamat" kalau pembeli wajib menulis alamat.</span></div>
+          <label class="chk"><input type="checkbox" name="useDate"> Pembeli memilih tanggal kirim/ambil</label>
+          <label>Tanggal paling cepat<select name="minDays"><option value="0">Hari ini</option><option value="1">Besok</option><option value="2">2 hari lagi</option><option value="3">3 hari lagi</option><option value="7">Seminggu lagi</option></select></label>
+          <label class="chk"><input type="checkbox" name="open"> Toko buka (pembeli bisa memesan)</label>
+          <label class="chk"><input type="checkbox" name="showBuyers"> Tampilkan daftar pemesan di toko</label>
+          <label class="chk"><input type="checkbox" name="emailNotif"> Kirim email ke saya setiap ada pesanan</label>
+          <button class="btn" id="sSave">Simpan pengaturan</button>
+        </form></div>
+    </section>
+  </div>
+</div></div>
+<style>
+.made{text-align:center;padding:22px 16px calc(26px + env(safe-area-inset-bottom));font-size:13px;color:var(--mut);display:grid;justify-items:center;gap:10px;border-top:1px solid var(--line);background:var(--paper)}
+.made .by{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;justify-content:center}
+.made .by a{display:inline-flex;align-self:baseline}
+.made img{height:30px;width:auto;display:block}.made .rd{display:none}
+
+.made a{font-weight:600}
+body.hasbar{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+</style>
+<footer class="made" id="made">
+  <div class="by"><span>Aplikasi ini gratis untuk UMKM, dibuat oleh</span><a href="https://rismandro.id" target="_blank" rel="noopener" aria-label="rismandro.id"><img class="rl" src="data:image/webp;base64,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" alt="rismandro.id" width="96" height="24"><img class="rd" src="data:image/webp;base64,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" alt="rismandro.id" width="96" height="24"></a></div>
+  <div>Kontak: <a href="mailto:apps.rismandroid@gmail.com">apps.rismandroid@gmail.com</a> · <a href="privasi.html" class="privLink">Kebijakan privasi</a> · <a href="syarat.html" class="privLink">Syarat layanan</a></div>
+</footer>
+<style>
+/* ===== Gaya "Dolce": krem lembut, blush, beige, serif elegan, sudut membulat ===== */
+:root,:root[data-theme=dark],html{color-scheme:light!important}
+:root{--bg:#eef4fe;--paper:#ffffff;--ink:#1d2b5c;--mut:#6a76a0;--line:#dbe4f7;--soft:#f4f7fe;
+  --blush:#ffe6dd;--beige:#dfe7f9;--cream:#fff4ea;--rose:#ec6f55;--coral:#e8603f;--peri:#bccbea;--sh:0 10px 28px rgba(29,43,92,.10);--r:20px;--acc:#1d2b5c;--acct:#1d2b5c}
+body{background:var(--bg)}
+h1,h2,h3,.sname h1,.pd h2,.lhero h1,.lsec h2,.ahead h2{font-family:"Playfair Display",Georgia,serif;font-weight:600;letter-spacing:-.01em}
+.kick{font-family:"Great Vibes",cursive;color:#d2492a;font-size:clamp(30px,4.4vw,38px);line-height:1.1;margin:0 0 4px;font-weight:400;letter-spacing:.01em;-webkit-text-stroke:.4px #d2492a}
+.kick.c,h2.c{text-align:center}
+.card{background:var(--paper);box-shadow:var(--sh);border-radius:var(--r)}
+.btn{border-radius:999px;padding:12px 24px;box-shadow:0 6px 16px rgba(29,43,92,.22)}
+.btn.wa{border-radius:999px}
+.ghost{border-radius:999px;border-color:var(--line);background:var(--paper)}
+.f input:not([type=checkbox]):not([type=radio]):not([type=color]),.f textarea,.f select{border-radius:14px;border-color:var(--line);background:var(--cream)}
+.toast{border-radius:16px;text-align:center;line-height:1.4}
+/* landing */
+.lhero{background:var(--bg);color:var(--ink);position:relative;overflow:hidden}
+.lgrid>.phone{position:relative}
+.lgrid>.phone::before{content:"";position:absolute;z-index:-1;width:150%;aspect-ratio:1;border-radius:50%;background:var(--peri);left:50%;top:50%;transform:translate(-50%,-50%)}
+.lhero .lgrid{position:relative;z-index:0}
+.phone{overflow:visible}
+.phone .ph{border-radius:26px 26px 0 0}
+.lhero p{opacity:1;color:var(--mut)}
+.lhero h1{font-size:clamp(36px,6vw,60px);line-height:1.05}
+.lhero .ghost{color:var(--ink);border-color:var(--line);background:var(--paper)}
+.lbrand{font-family:"Playfair Display",serif;font-weight:600}
+.lbrand img{border-radius:14px}
+.phone{background:var(--paper);border:8px solid var(--paper);border-radius:36px;box-shadow:0 30px 60px rgba(120,80,60,.18);color:var(--ink)}
+.phone .ph{border-bottom:0;font-family:"Playfair Display",serif;font-size:17px}
+.phone .tl{gap:8px;padding:0 10px 10px}
+.phone .tl div{border-radius:14px}
+.phone .tl div:nth-child(1){background:var(--blush)!important}.phone .tl div:nth-child(2){background:var(--beige)!important}.phone .tl div:nth-child(3){background:var(--beige)!important}
+.phone .tl div:nth-child(4){background:var(--blush)!important}.phone .tl div:nth-child(5){background:var(--cream)!important;color:var(--ink)!important}.phone .tl div:nth-child(6){background:var(--blush)!important}
+.phone .tl b,.phone .tl div:nth-child(5) b{color:var(--rose)!important}
+.feat{gap:16px}
+.feat div{border-top:0;border-radius:var(--r);background:var(--blush);padding:22px;box-shadow:var(--sh)}
+.feat div:nth-child(3n+2){background:var(--beige)}.feat div:nth-child(3n){background:var(--cream)}
+.feat b{font-family:"Playfair Display",serif;font-size:20px;font-weight:600;margin:12px 0 6px}
+.feat .ic{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.75);color:var(--rose)}
+.mk{border-radius:var(--r)}
+.out{border-radius:16px;background:var(--blush)}
+.gbtn{border-radius:999px;background:var(--paper)}
+.mine a{border-radius:16px}
+/* toko */
+.top{background:rgba(255,255,255,.9);border-bottom:0;box-shadow:0 4px 20px rgba(120,80,60,.06);position:sticky;top:0;z-index:8;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.slogo{border-radius:50%}
+.sname h1{border-bottom:0;padding-bottom:0;font-size:clamp(22px,4.2vw,32px)}
+.cartb{background:var(--beige);border:0}
+.tools input{border-radius:999px;border-color:var(--line);padding-left:20px}
+.cats button{border-color:var(--line)}
+.cats button[aria-pressed=true]{background:var(--beige);color:var(--ink);border-color:var(--beige)}
+.mag{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:18px;background:none;box-shadow:none;border-radius:0}
+@media(max-width:520px){.mag{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+.mag .it,.mag .it:nth-child(n){direction:ltr;display:flex;flex-direction:column;min-height:0;border-radius:var(--r);overflow:hidden;box-shadow:var(--sh);background:var(--tb);transition:transform .25s,box-shadow .25s}
+.mag .it:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(120,80,60,.14)}
+.it .im{aspect-ratio:1/1;background:var(--ib);margin:8px 8px 0;border-radius:16px}
+.tx{background:var(--tb);color:var(--ink);padding:14px 16px 16px;gap:4px}
+.tx b{font-family:"Playfair Display",serif;font-size:18px;font-weight:600;line-height:1.2}
+.tx .pr{color:var(--coral);font-family:"Poppins",sans-serif;font-weight:700;font-size:clamp(16px,2.2vw,19px)}
+.tx .ds{font-size:13px;color:var(--mut);opacity:1}
+.tx .go{color:var(--ink);font-size:12px;font-weight:600;background:rgba(255,255,255,.7);align-self:flex-start;padding:5px 12px;border-radius:99px;margin-top:8px}
+@media(max-width:520px){.tx{padding:10px 12px 12px}.tx b{font-size:15px}.tx .ds{display:none}.ini{font-size:44px}}
+.p0,.p3{--ib:#fff;--tb:var(--blush);--it:var(--coral)}
+.p1,.p4{--ib:#fff;--tb:var(--beige);--it:#5a74c4}
+.p2,.p5{--ib:var(--blush);--tb:var(--cream);--it:var(--rose)}
+.p0,.p1,.p2,.p3,.p4,.p5{--tc:var(--ink);--pc:var(--acct)}
+.ini{color:var(--it);opacity:.35;font-family:"Playfair Display",serif}
+.bdg{width:auto;height:auto;padding:5px 12px;border-radius:99px;font-size:12px;top:10px;right:10px;left:auto;box-shadow:0 3px 10px rgba(0,0,0,.1)}
+.bdg.sale{background:var(--coral)}.bdg.new{background:#5a74c4}.bdg.laris{background:#f39a5e}.bdg.out{background:#9aa1b8}
+.buyers{border-radius:var(--r);background:var(--beige);box-shadow:var(--sh)}
+.bh{border-bottom:0;padding-bottom:0}
+.bi{background:var(--paper);border-radius:16px;border:0;padding:12px 14px;margin-bottom:8px}
+.blist{gap:0 12px}
+.av{background:var(--blush);color:var(--rose)}
+.ok{background:#5a74c4}
+/* produk & keranjang */
+.pd{border-radius:var(--r);overflow:hidden;background:var(--beige)}
+.pd .im{margin:12px;border-radius:16px;min-height:320px}
+@media(max-width:820px){.pd .im{min-height:240px}}
+.pd .tx{background:transparent;padding:24px 24px 26px}
+.pd h2{font-size:clamp(28px,4.4vw,40px)}
+.pd .pr{color:var(--coral);font-family:"Poppins",sans-serif}
+.buy{border-radius:var(--r);margin-top:14px}
+.qty button,.qty input{border-radius:50%!important}
+.qty input{border-radius:999px!important}
+.sec{border-radius:var(--r)}
+.sec h3{border-bottom:0;font-style:normal;font-size:24px;padding-bottom:0}
+.ci .th{border-radius:14px}
+.opts span{border-radius:999px;border-color:var(--line);background:var(--cream)}
+.opts input:checked+span{background:var(--blush);color:var(--ink);border-color:var(--rose)}
+.sum{border-radius:16px;background:var(--blush)}
+.pay{border-radius:16px}
+.cbar{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));border-radius:999px;background:var(--ink);padding:10px 10px 10px 22px;max-width:640px;margin:0 auto}
+.demo{background:var(--beige);color:var(--ink)}
+.closed{background:var(--blush);color:var(--ink)}
+/* kelola */
+.login{border-radius:var(--r)}
+.atabs{border-bottom:0;background:var(--beige);border-radius:999px;padding:5px;gap:4px;display:inline-flex;max-width:100%}
+.atabs button{border-bottom:0;border-radius:999px;margin:0;min-height:42px}
+.atabs button[aria-selected=true]{background:var(--paper);color:var(--ink);box-shadow:0 3px 10px rgba(0,0,0,.06)}
+.kpi div{border-radius:18px;background:var(--blush)}.kpi div:nth-child(even){background:var(--beige)}
+.kpi b{font-family:"Playfair Display",serif}
+.chips button[aria-pressed=true]{background:var(--beige);color:var(--ink);border-color:var(--beige)}
+.ord{border-radius:18px;border-left:0;box-shadow:var(--sh)}
+.ord.baru{box-shadow:inset 4px 0 0 var(--rose),var(--sh)}.ord.diproses{box-shadow:inset 4px 0 0 #d9a24a,var(--sh)}.ord.selesai{box-shadow:inset 4px 0 0 #8fb170,var(--sh)}
+.tag.baru{background:var(--blush);color:var(--rose)}.tag.diproses{background:#fbefd8;color:#9a6a00}.tag.selesai{background:#e8f1df;color:#4e7a2e}
+.pr2{border-radius:18px;box-shadow:var(--sh)}.pr2 .th{border-radius:14px}
+.pedit{border-radius:var(--r)}
+.share{border-radius:16px;background:var(--blush)}
+.ph2 .th{border-radius:16px}
+.lhero .kick{color:#d2492a}
+.bh h2{font-style:normal}
+.lbrand{font-size:22px}
+/* footer */
+.made{background:var(--beige);border-top:0}
+.sfoot a{color:var(--rose)}
+.lfoot a{color:var(--rose)}
+</style>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rp=n=>'Rp '+Math.round(+n||0).toLocaleString('id-ID');
+const APP=window.LAPAK||{};const APPNAME=APP.name||'DagangYuk';
+$$('.appName').forEach(e=>e.textContent=APPNAME);
+const waNum=s=>{let d=String(s||'').replace(/\D/g,'');if(d.startsWith('0'))d='62'+d.slice(1);return d};
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const fdate=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3]).toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):''};
+const ftime=t=>t?new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const httpsUrl=u=>/^https:\/\//.test(String(u||''))?String(u):'';
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const ss={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){}}};
+let tt;function toast(t,err){const e=$('#toast');e.textContent=t;e.classList.toggle('err',!!err);e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3400)}
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+
+/* ---------- toko yang dibuka ---------- */
+const params=new URLSearchParams(location.search);
+const TOKO=(params.get('toko')||'').trim().toLowerCase();
+const VALID=/^(demo|[a-z0-9-]{3,40})$/.test(TOKO);
+const DEMO=TOKO==='demo';
+const SERVER=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(APP.server||''))?String(APP.server):'';
+const API=VALID&&!DEMO?SERVER:'';
+const shopLink=id=>location.origin+location.pathname+'?toko='+encodeURIComponent(id);
+
+// dibuka dari ikon aplikasi tanpa ?toko: lanjutkan ke toko terakhir
+if(!TOKO&&standalone){const last=ls.get('lk-last','');if(/^\?toko=[a-z0-9-]+(#admin)?$/.test(last)){location.replace(location.pathname+last)}}
+
+/* ---------- mode contoh: server tiruan di dalam halaman ---------- */
+const mock=(()=>{
+  const now=Date.now();
+  const db={settings:{name:'Warung Bu Tini',tagline:'Camilan rumahan, pesan mudah lewat WhatsApp',wa:'080000000000',accent:'#1d2b5c',logo:'',payment:'Transfer BCA 1234567890 a.n. Tini\nQRIS dan bayar di tempat juga bisa.',delivery:'Ambil di warung|Antar sekitar Depok*|Kirim ekspedisi*',useDate:true,minDays:1,open:true,showBuyers:true,emailNotif:true},pin:'1234',
+    products:[
+      {id:'P1',name:'Keripik singkong balado',cat:'Keripik',price:12000,priceOld:15000,stock:30,unit:'bungkus',badge:'sale',desc:'Singkong pilihan, bumbu balado pedas manis. 200 g.',image:'img/contoh-keripik.jpg',show:true},
+      {id:'P2',name:'Sambal roa asli Manado',cat:'Sambal',price:35000,priceOld:0,stock:12,unit:'botol',badge:'laris',desc:'Ikan roa asap, cabai rawit, tanpa pengawet. 150 ml.',image:'img/contoh-sambal.jpg',show:true},
+      {id:'P3',name:'Kue nastar keju',cat:'Kue kering',price:55000,priceOld:0,stock:'',unit:'toples',badge:'new',desc:'Selai nanas homemade, keju edam. Toples 500 g.',image:'img/contoh-nastar.jpg',show:true},
+      {id:'P4',name:'Rempeyek kacang',cat:'Keripik',price:15000,priceOld:0,stock:0,unit:'bungkus',badge:'',desc:'Renyah, kacang tanah melimpah.',image:'img/contoh-rempeyek.jpg',show:true}],
+    orders:[{code:'A1B2C3',at:now-3.6e6,name:'Rina',phone:'081234567890',delivery:'Antar sekitar Depok',address:'Jl. Margonda 12',date:addDays(1),note:'',status:'baru',items:[{id:'P1',name:'Keripik singkong balado',qty:2,price:12000}]},
+      {code:'D4E5F6',at:now-8.6e7,name:'Budi',phone:'085711112222',delivery:'Ambil di warung',address:'',date:addDays(0),note:'Jam 4 sore',status:'selesai',items:[{id:'P2',name:'Sambal roa asli Manado',qty:1,price:35000}]}]};
+  const sold=()=>{const m={};db.orders.forEach(o=>{if(o.status!=='batal')o.items.forEach(i=>m[i.id]=(m[i.id]||0)+i.qty)});return m};
+  const left=(p,m)=>p.stock===''?null:Math.max(0,p.stock-(m[p.id]||0));
+  const store=()=>{const s=db.settings;return{name:s.name,tagline:s.tagline,wa:s.wa,accent:s.accent,logo:s.logo,payment:s.payment,useDate:s.useDate,minDays:s.minDays,open:s.open,showBuyers:s.showBuyers,
+    delivery:s.delivery.split('|').map(x=>x.trim()).filter(Boolean).map(x=>({name:x.replace(/\*+$/,'').trim(),addr:/\*$/.test(x)}))}};
+  const pub=(p,m)=>({id:p.id,name:p.name,cat:p.cat,price:p.price,priceOld:p.priceOld,unit:p.unit,badge:p.badge,desc:p.desc,image:p.image,left:left(p,m)});
+  const total=o=>o.items.reduce((a,i)=>a+i.qty*i.price,0);
+  return async b=>{await new Promise(r=>setTimeout(r,250));const m=sold();
+    if(b.a==='shop')return{ok:true,store:store(),products:db.products.filter(p=>p.show).map(p=>pub(p,m)),buyers:db.settings.showBuyers?db.orders.filter(o=>o.status!=='batal').sort((a,b)=>b.at-a.at).slice(0,5).map(o=>({name:o.name,items:o.items.map(i=>i.qty+'× '+i.name).join(', '),at:o.at,done:o.status==='selesai'})):[]};
+    if(b.a==='order'){const st=store();if(!st.open)return{ok:false,error:'Toko sedang tutup'};const items=[];
+      for(const it of b.items){const p=db.products.find(x=>x.id===it.id);if(!p)return{ok:false,error:'Ada produk yang sudah tidak tersedia'};const l=left(p,m);if(l!==null&&it.qty>l)return{ok:false,error:l?`Stok ${p.name} tinggal ${l}`:`${p.name} sudah habis`,id:p.id,left:l};items.push({id:p.id,name:p.name,qty:it.qty,price:p.price})}
+      const code=Math.random().toString(36).slice(2,8).toUpperCase();const o={code,at:Date.now(),name:b.name,phone:b.phone,delivery:b.delivery,address:b.address,date:b.date,note:b.note,status:'baru',items};db.orders.push(o);return{ok:true,code,total:total(o),items}}
+    if(b.a==='mine')return{ok:true,email:'kamu@gmail.com',shops:db.registered?[{slug:'demo',name:db.settings.name}]:[]};
+    if(b.a==='register'){db.registered=true;db.settings.name=b.name||'Toko Saya';db.settings.wa=b.wa||'';db.settings.tagline='Pesan mudah, langsung ke WhatsApp';db.orders=[];db.products=[{id:'P1',name:'Contoh produk',cat:'Umum',price:15000,priceOld:0,stock:20,unit:'pcs',badge:'new',desc:'Ubah atau hapus produk contoh ini di menu kelola.',image:'',show:true}];return{ok:true,slug:'demo'}}
+    if(b.a!=='admin'||!b.token)return{ok:false,error:'Sesi Google berakhir. Silakan masuk lagi.',auth:true};
+    if(b.op==='data')return{ok:true,email:'kamu@gmail.com',folderId:'demo',products:db.products.map(p=>({...pub(p,m),stock:p.stock,sold:m[p.id]||0,show:p.show})),orders:db.orders.slice().sort((a,b)=>b.at-a.at).map(o=>({...o,total:total(o)})),settings:{...db.settings},sheetUrl:''};
+    if(b.op==='saveProduct'){const d=b.product;const p={id:d.id||'P'+Date.now().toString(36).toUpperCase(),name:d.name,cat:d.cat,price:+d.price||0,priceOld:+d.priceOld||0,stock:d.stock===''?'':Math.max(0,+d.stock|0),unit:d.unit||'pcs',badge:d.badge,desc:d.desc,image:d.image,show:d.show};const i=db.products.findIndex(x=>x.id===p.id);if(i>=0)db.products[i]=p;else db.products.push(p);return{ok:true,id:p.id}}
+    if(b.op==='deleteProduct'){db.products=db.products.filter(x=>x.id!==b.id);return{ok:true}}
+    if(b.op==='setStatus'){const o=db.orders.find(x=>x.code===b.code);if(o)o.status=b.status;return{ok:true}}
+    if(b.op==='setFolder')return{ok:true};
+    if(b.op==='saveSettings'){Object.assign(db.settings,b.settings);return{ok:true}}
+    return{ok:false,error:'Aksi tidak dikenal'}}
+})();
+const imgOk=u=>DEMO&&/^data:image\//.test(String(u||''))?u:httpsUrl(u);
+
+async function api(body){
+  if(DEMO)return mock(body);
+  if(!SERVER)throw new Error('cfg');
+  const r=await fetch(SERVER,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(TOKO?{...body,s:TOKO}:body)});
+  return r.json()}
+async function getShop(){
+  if(DEMO)return mock({a:'shop'});
+  if(!SERVER)throw new Error('cfg');
+  const r=await fetch(SERVER+'?a=shop&s='+encodeURIComponent(TOKO)+'&t='+Date.now());return r.json()}
+
+/* ---------- Masuk dengan Google ---------- */
+const SCOPES='https://www.googleapis.com/auth/drive.file openid email';
+let gTok=ls.get('lk-g',null);
+const tokOk=()=>!!(gTok&&gTok.t&&gTok.exp>Date.now()+60000);
+const saveTok=()=>ls.set('lk-g',gTok);
+let gisP=null;
+function loadGis(){if(DEMO||!APP.clientId)return Promise.resolve();if(!gisP)gisP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=res;s.onerror=()=>{gisP=null;rej(new Error('gis'))};document.head.append(s)});return gisP}
+const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.file';
+let needConsent=false;
+function signIn(){return new Promise((res,rej)=>{
+  if(DEMO){gTok={t:'demo-token',exp:Date.now()+3.6e6};saveTok();return res(gTok.t)}
+  if(!APP.clientId||!SERVER){toast('Aplikasi belum selesai dikonfigurasi oleh pemiliknya.',1);return rej(new Error('cfg'))}
+  if(!(window.google&&google.accounts&&google.accounts.oauth2)){loadGis().catch(()=>{});toast('Menyiapkan login Google… ketuk sekali lagi.',1);return rej(new Error('gis'))}
+  const c=google.accounts.oauth2.initTokenClient({client_id:APP.clientId,scope:SCOPES,
+    callback:r=>{if(r.error){rej(new Error(r.error));return}
+      if(!google.accounts.oauth2.hasGrantedAllScopes(r,DRIVE_SCOPE)){needConsent=true;signOut();showScopeHelp();rej(new Error('scope'));return}
+      needConsent=false;gTok={t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};saveTok();res(gTok.t)},
+    error_callback:e=>rej(new Error(e&&e.type||'popup'))});
+  c.requestAccessToken({prompt:needConsent?'consent':''})})}
+function showScopeHelp(){toast('Izin Google Drive belum dicentang. Ketuk Masuk dengan Google lagi, lalu centang semua kotak izin.',1)}
+function signOut(){try{if(gTok&&!DEMO&&window.google&&google.accounts)google.accounts.oauth2.revoke(gTok.t,()=>{})}catch(e){}gTok=null;ls.set('lk-g',null)}
+async function gapi(url,opt){
+  if(!tokOk())throw new Error('auth');
+  const o=opt||{};const r=await fetch(url,{...o,headers:{Authorization:'Bearer '+gTok.t,...(o.headers||{})}});
+  if(r.status===401){signOut();throw new Error('auth')}
+  if(r.status===403){const t=await r.clone().text().catch(()=>'');if(/insufficient|scope/i.test(t)){needConsent=true;signOut();throw new Error('scope')}}
+  const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error&&j.error.message||'Google API '+r.status);e.status=r.status;throw e}return j}
+const jpost=b=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+async function driveFolder(name){return(await gapi('https://www.googleapis.com/drive/v3/files?fields=id',jpost({name,mimeType:'application/vnd.google-apps.folder'}))).id}
+async function driveUpload(blob,name,folder){
+  const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify({name,parents:folder?[folder]:undefined})],{type:'application/json'}));fd.append('file',blob);
+  const f=await gapi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',body:fd});
+  await gapi(`https://www.googleapis.com/drive/v3/files/${f.id}/permissions`,jpost({role:'reader',type:'anyone'}));
+  return 'https://lh3.googleusercontent.com/d/'+f.id}
+
+/* ---------- pasang aplikasi (PWA) ---------- */
+let deferred=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('#instBtn').hidden=false});
+$('#instBtn').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('#instBtn').hidden=true};
+if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+
+/* ================= LANDING ================= */
+function initLanding(){
+  $('#vLand').hidden=false;document.title=APPNAME+': toko online gratis untuk UMKM';loadGis().catch(()=>{});
+  const showMine=async()=>{
+    $('#gStep').hidden=true;$('#gMine').hidden=false;$('#gMine').innerHTML='<p class="mut" style="margin:0">Memeriksa akun…</p>';
+    try{const r=await api({a:'mine',token:gTok.t});
+      if(!r.ok){if(r.auth){signOut();$('#gStep').hidden=false;$('#gMine').hidden=true;toast(r.error,1);return}throw new Error(r.error)}
+      $('#gWho').textContent='Masuk sebagai '+(r.email||'');
+      $('#gMine').innerHTML=r.shops.length?'<b>Toko kamu</b><div class="mine" style="margin:8px 0 14px">'+r.shops.map(s=>`<a href="${esc(shopLink(s.slug))}#admin">${esc(s.name)}<span class="mut" style="font-weight:500">Kelola →</span></a>`).join('')+'</div><b>Buat toko lain</b>':'';
+      $('#gMine').hidden=!r.shops.length;$('#mkForm').hidden=false}
+    catch(e){$('#gMine').innerHTML='';$('#gMine').hidden=true;$('#gStep').hidden=false;toast('Gagal terhubung. Periksa koneksi, lalu coba lagi.',1)}};
+  $('#gSignBtn').onclick=async()=>{const b=$('#gSignBtn');b.disabled=true;try{await signIn();await showMine()}catch(e){if(!/cfg|gis|scope/.test(e.message))toast('Masuk dengan Google dibatalkan.',1)}finally{b.disabled=false}};
+  if(tokOk())showMine();
+  $('#mkForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,name=f.nm.value.trim(),wa=f.wa.value.trim();
+    if(name.length<3){toast('Isi nama toko (minimal 3 huruf)',1);f.nm.focus();return}
+    if(waNum(wa).length<10||waNum(wa).length>15){toast('No. WhatsApp belum valid',1);f.wa.focus();return}
+    const b=$('#mkBtn'),prog=$('#mkProg');b.disabled=true;
+    try{let res;
+      if(DEMO){prog.textContent='Membuat toko…';res=await api({a:'register',token:gTok.t,name,wa})}
+      else{
+        prog.textContent='1/3 Membuat Google Sheet toko di Drive-mu…';
+        const sh=await gapi('https://sheets.googleapis.com/v4/spreadsheets',jpost({properties:{title:`Toko ${name} (${APPNAME})`,timeZone:'Asia/Jakarta'}}));
+        prog.textContent='2/3 Menyiapkan folder foto…';
+        const folder=await driveFolder(`Foto Toko ${name} (${APPNAME})`);
+        await gapi(`https://www.googleapis.com/drive/v3/files/${sh.spreadsheetId}/permissions?sendNotificationEmail=false`,jpost({role:'writer',type:'user',emailAddress:APP.serverEmail}));
+        prog.textContent='3/3 Mendaftarkan toko…';
+        res=await api({a:'register',token:gTok.t,sheetId:sh.spreadsheetId,folderId:folder,name,wa})}
+      if(!res.ok){prog.textContent='';toast(res.error||'Gagal membuat toko',1);if(res.auth){signOut();$('#mkForm').hidden=true;$('#gStep').hidden=false}return}
+      const link=shopLink(res.slug);prog.textContent='';$('#mkForm').hidden=true;$('#gMine').hidden=true;
+      $('#mkShop').textContent=link;$('#mkShop').href=link;$('#mkOpen').href=link+'#admin';
+      $('#mkWa').href='https://wa.me/?text='+encodeURIComponent(`Belanja di ${name} sekarang bisa online: ${link}`);$('#mkOut').hidden=false;
+      ls.set('lk-last','?toko='+res.slug+'#admin');if(DEMO){A.data=null;loadShop()}}
+    catch(err){prog.textContent='';if(err.message==='auth'||err.message==='scope'){if(err.message==='scope')showScopeHelp();else toast('Sesi Google berakhir. Masuk lagi.',1);$('#mkForm').hidden=true;$('#gMine').hidden=true;$('#gStep').hidden=false}else toast('Gagal membuat toko: '+err.message,1)}
+    finally{b.disabled=false}});
+  $('#mkCopy').onclick=()=>copy($('#mkShop').textContent)}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('Link disalin')}catch(e){toast('Tidak bisa menyalin otomatis. Tekan lama link untuk menyalin.',1)}}
+
+/* ================= TOKO ================= */
+let store={name:'',delivery:[]},products=[],buyers=[],loaded=false,sel=null,qty=1,cat='',sending=false;
+const cartKey='lk-cart-'+TOKO;let cart=ls.get(cartKey,{});if(typeof cart!=='object'||!cart)cart={};
+const saveCart=()=>ls.set(cartKey,cart);
+const pById=id=>products.find(p=>p.id===id);
+const imgTag=(p,alt)=>{const u=imgOk(p&&p.image);return u?`<img src="${esc(u)}" alt="${alt?esc(p.name):''}" loading="lazy">`:`<span class="ini">${esc(((p&&p.name)||'?').trim().charAt(0).toUpperCase())}</span>`};
+const badge=p=>p.left===0?'<span class="bdg out">Habis</span>':({sale:'<span class="bdg sale">Sale</span>',new:'<span class="bdg new">New</span>',laris:'<span class="bdg laris">Laris</span>'}[p.badge]||'');
+const leftOf=p=>p.left===null||p.left===undefined?Infinity:+p.left;
+
+function applyTheme(acc){
+  if(!/^#[0-9a-f]{6}$/i.test(acc||''))acc='#1d2b5c';
+  const r=parseInt(acc.slice(1,3),16),g=parseInt(acc.slice(3,5),16),b=parseInt(acc.slice(5,7),16);
+  const L=(0.2126*r+0.7152*g+0.0722*b)/255;
+  document.documentElement.style.setProperty('--acc',acc);
+  document.documentElement.style.setProperty('--on',L>0.62?'#1c1c1c':'#fff');
+  document.documentElement.style.setProperty('--acct',L>0.62?'color-mix(in srgb,'+acc+' 55%,#000)':acc);
+}
+
+async function loadShop(){
+  try{const d=await getShop();if(!d||!d.ok)throw new Error(d&&d.error||'');
+    store=d.store||store;products=Array.isArray(d.products)?d.products:[];buyers=Array.isArray(d.buyers)?d.buyers:[];loaded=true;
+    $('#status').textContent='';applyTheme(store.accent);renderHead();renderCat();renderBuyers();renderCart();route()}
+  catch(e){if(!loaded)$('#status').textContent=API?'Toko belum bisa dimuat. Periksa koneksi internet, lalu muat ulang. Kalau kamu pemilik toko, pastikan aplikasi web sudah diterapkan dengan akses "Siapa saja".':'Gagal memuat toko.'}}
+function renderHead(){
+  $('#sName').textContent=store.name||'Toko';$('#sTag').textContent=store.tagline||'';document.title=(store.name||'Toko')+(store.tagline?': '+store.tagline:'');
+  $('#aLoginName').textContent=store.name||'';
+  const lg=imgOk(store.logo);$('#sLogo').hidden=!lg;$('#sIni').hidden=!!lg;if(lg)$('#sLogo').src=lg;$('#sIni').textContent=(store.name||'T').trim().charAt(0).toUpperCase();
+  $('#closedBar').hidden=store.open!==false}
+function renderCat(){
+  const cats=[...new Set(products.map(p=>p.cat).filter(Boolean))];
+  $('#cats').hidden=cats.length<2;if(cat&&!cats.includes(cat))cat='';
+  $('#cats').innerHTML=cats.length<2?'':['',...cats].map(c=>`<button data-c="${esc(c)}" aria-pressed="${c===cat}">${c?esc(c):'Semua'}</button>`).join('');
+  const q=$('#q').value.trim().toLowerCase();
+  const list=products.filter(p=>(!cat||p.cat===cat)&&(!q||(p.name+' '+p.desc).toLowerCase().includes(q)));
+  $('#empty').hidden=!(loaded&&!products.length);$('#grid').hidden=loaded&&!list.length;
+  $('#grid').innerHTML=list.map((p,i)=>{const l=leftOf(p);return `<a class="it p${i%6}${l?'':' sold'}" href="#p-${encodeURIComponent(p.id)}"><div class="im">${badge(p)}${imgTag(p)}</div>
+    <div class="tx"><div><b>${esc(p.name)}</b><div class="sku">${l===Infinity?esc(p.cat||''):l?`Sisa ${l} ${esc(p.unit||'pcs')}`:'Stok habis'}</div></div>
+    <div><div class="pr">${rp(p.price)}</div>${+p.priceOld>+p.price?`<div class="old">${rp(p.priceOld)}</div>`:''}</div>
+    ${p.desc?`<p class="ds">${esc(p.desc)}</p>`:''}<span class="go">${l?'Pesan →':'Lihat →'}</span></div></a>`}).join('');
+  if(loaded&&products.length&&!list.length){$('#grid').hidden=false;$('#grid').innerHTML='<p class="mut" style="padding:16px;margin:0">Tidak ada produk yang cocok.</p>'}}
+function renderBuyers(){
+  $('#buyers').hidden=!(store.showBuyers&&buyers.length);$('#bCount').textContent='';
+  $('#blist').innerHTML=buyers.slice(0,5).map(b=>`<li class="bi"><span class="av">${esc(String(b.name||'?').trim().charAt(0).toUpperCase())}</span><div><b>${esc(b.name)}${b.done?'<span class="ok">✓ selesai</span>':''}</b><span>${esc(b.items)}</span><time>${esc(ftime(b.at))}</time></div></li>`).join('')}
+
+function cartLines(){const out=[];let fix=false;
+  for(const [id,q] of Object.entries(cart)){const p=pById(id);if(!p){if(loaded){delete cart[id];fix=true}continue}
+    const l=leftOf(p);let n=Math.max(1,Math.floor(+q)||1);if(n>l){n=l;fix=true}if(!n){delete cart[id];continue}cart[id]=n;out.push({p,q:n})}
+  if(fix)saveCart();return out}
+function renderCart(){
+  const ls_=cartLines(),n=ls_.reduce((a,b)=>a+b.q,0),t=ls_.reduce((a,b)=>a+b.q*b.p.price,0);
+  $('#cCount').hidden=!n;$('#cCount').textContent=n;
+  $('#cbar').hidden=!n||!$('#vCart').hidden||$('#vShop').hidden;document.body.classList.toggle('hasbar',!$('#cbar').hidden);$('#cbN').textContent=n+' barang';$('#cbT').textContent=rp(t);
+  if($('#vCart').hidden)return;
+  $('#cItems').innerHTML=ls_.map(({p,q})=>`<div class="ci"><div class="th">${imgTag(p)}</div><div><b>${esc(p.name)}</b><div class="mut" style="font-size:13px">${rp(p.price)} / ${esc(p.unit||'pcs')}</div>
+    <div class="qty" style="margin-top:6px"><button type="button" data-d="${esc(p.id)}" aria-label="Kurangi">−</button><input value="${q}" data-q="${esc(p.id)}" type="number" min="1" inputmode="numeric" aria-label="Jumlah"><button type="button" data-i="${esc(p.id)}" aria-label="Tambah" ${q>=leftOf(p)?'disabled':''}>+</button></div></div>
+    <div style="text-align:right"><b style="white-space:nowrap">${rp(p.price*q)}</b><br><button class="rm" data-r="${esc(p.id)}">Hapus</button></div></div>`).join('')||'<p class="mut">Keranjang masih kosong. <a href="#">Pilih produk</a></p>';
+  $('#cTot').textContent=rp(t);const done=!$('#doneSec').hidden;$('#coSec').hidden=done||!ls_.length;$('#cSec').hidden=done;$('#coBtn').disabled=!ls_.length||store.open===false;
+  $('#coBtn').textContent=store.open===false?'Toko sedang tutup':'Kirim pesanan · '+rp(t)}
+
+function fillProd(reset){const p=sel,i=products.indexOf(p),l=leftOf(p);
+  $('#pBox').className='pd card p'+((i<0?0:i)%6);$('#pImg').innerHTML=badge(p)+imgTag(p,1);$('#pCat').textContent=p.cat||'';
+  $('#pName').textContent=p.name;$('#pPrice').textContent=rp(p.price);$('#pOld').textContent=+p.priceOld>+p.price?rp(p.priceOld):'';
+  $('#pLeft').textContent=l===Infinity?'Stok tersedia':l?`Sisa stok: ${l} ${p.unit||'pcs'}`:'Stok habis';$('#pDesc').textContent=p.desc||'';
+  if(reset)qty=1;updQty()}
+function updQty(){const l=leftOf(sel),inCart=cart[sel.id]||0,room=Math.max(0,l-inCart);
+  qty=Math.max(1,Math.min(Math.floor(+qty)||1,Math.max(1,Math.min(room||1,999))));$('#qv').value=qty;$('#qSub').textContent=rp(qty*sel.price);
+  $('#qMinus').disabled=qty<=1;$('#qPlus').disabled=qty>=room||qty>=999;
+  const can=room>0&&store.open!==false;$('#addBtn').disabled=!can;$('#buyBtn').disabled=!can;
+  $('#buyBtn').textContent=store.open===false?'Toko tutup':!l?'Stok habis':room?'Pesan sekarang':'Sudah di keranjang';
+  if(!room&&l&&store.open!==false){$('#buyBtn').disabled=false;$('#buyBtn').textContent='Lihat keranjang'}}
+function addToCart(go){const l=leftOf(sel),room=l-(cart[sel.id]||0);if(room>0){cart[sel.id]=(cart[sel.id]||0)+Math.min(qty,room);saveCart();if(!go)toast(`${Math.min(qty,room)} ${sel.unit||'pcs'} masuk keranjang`)}
+  renderCart();renderCat();if(go)location.hash='keranjang';else updQty()}
+
+function fillCheckout(){const f=$('#coForm');
+  $('#dOpts').innerHTML=(store.delivery||[]).map((d,i)=>`<label><input type="radio" name="dv" value="${i}"><span>${esc(d.name)}</span></label>`).join('');
+  $('#dtW').hidden=!store.useDate;f.dt.min=addDays(store.minDays||0);if(!f.dt.value||f.dt.value<f.dt.min)f.dt.value=addDays(Math.max(store.minDays||0,0));
+  const me=ls.get('lk-me',null);if(me){if(!f.nm.value)f.nm.value=me.nm||'';if(!f.hp.value)f.hp.value=me.hp||'';const i=(store.delivery||[]).findIndex(d=>d.name===me.dv);if(i>=0)f.querySelector(`input[name=dv][value="${i}"]`).checked=true;if(!f.ad.value)f.ad.value=me.ad||''}
+  if((store.delivery||[]).length===1)f.querySelector('input[name=dv]').checked=true;syncDv()}
+function syncDv(){const i=($('#coForm').querySelector('input[name=dv]:checked')||{}).value;const d=(store.delivery||[])[+i];$('#adW').hidden=!(d&&d.addr)}
+
+/* routing toko */
+function route(){
+  const h=location.hash;
+  if(h==='#admin'){showView('adm');initAdmin();return}
+  const pm=/^#p-(.+)$/.exec(h);
+  if(pm){const p=pById(decodeURIComponent(pm[1]));if(p){const same=sel&&sel.id===p.id&&!$('#vProd').hidden;sel=p;showView('prod');if(!same){fillProd(true);scrollTo(0,0)}return}if(!loaded){showView('cat');return}}
+  if(h==='#keranjang'){const was=!$('#vCart').hidden;showView('cart');if(!was){$('#doneSec').hidden=true;fillCheckout();scrollTo(0,0)}renderCart();return}
+  showView('cat')}
+function showView(v){$('#vShop').hidden=v==='adm';$('#vAdm').hidden=v!=='adm';$('#vCat').hidden=v!=='cat';$('#vProd').hidden=v!=='prod';$('#vCart').hidden=v!=='cart';renderCart();
+  ls.set('lk-last','?toko='+TOKO+(v==='adm'&&tokOk()?'#admin':''))}
+
+function initShop(){
+  $('#vShop').hidden=false;$('#demoBar').hidden=!DEMO;$('#footLink').href=location.pathname;
+  $('#q').addEventListener('input',renderCat);
+  $('#cats').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;cat=b.dataset.c;renderCat()});
+  $('#qMinus').onclick=()=>{qty--;updQty()};$('#qPlus').onclick=()=>{qty++;updQty()};$('#qv').addEventListener('change',e=>{qty=e.target.value;updQty()});
+  $('#addBtn').onclick=()=>addToCart(false);
+  $('#buyBtn').onclick=()=>{if($('#buyBtn').textContent==='Lihat keranjang'){location.hash='keranjang';return}addToCart(true)};
+  $('#cItems').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const id=t.dataset.d||t.dataset.i||t.dataset.r;if(!id)return;
+    if(t.dataset.r!==undefined||t.dataset.d!==undefined&&cart[id]<=1)delete cart[id];else if(t.dataset.d!==undefined)cart[id]--;else cart[id]++;saveCart();renderCart();renderCat()});
+  $('#cItems').addEventListener('change',e=>{const id=e.target.dataset.q;if(!id)return;cart[id]=Math.max(1,Math.floor(+e.target.value)||1);saveCart();renderCart()});
+  $('#coForm').addEventListener('change',e=>{if(e.target.name==='dv')syncDv()});
+  $('#coForm').addEventListener('submit',submitOrder);
+  addEventListener('hashchange',route);
+  route();loadShop();setInterval(()=>{if(!document.hidden&&!sending&&$('#vAdm').hidden)loadShop()},45000)}
+
+async function submitOrder(e){e.preventDefault();if(sending)return;const f=e.target,lines=cartLines();if(!lines.length)return;
+  const i=(f.querySelector('input[name=dv]:checked')||{}).value,d=(store.delivery||[])[+i];
+  const nm=f.nm.value.trim(),hp=f.hp.value.trim(),ad=d&&d.addr?f.ad.value.trim():'',dt=store.useDate?f.dt.value:'',nt=f.nt.value.trim(),wd=waNum(hp);
+  if(!d){toast('Pilih cara pengiriman',1);return}
+  if(d.addr&&!ad){toast('Tulis alamat lengkap',1);f.ad.focus();return}
+  if(store.useDate&&(!dt||dt<addDays(store.minDays||0))){toast('Pilih tanggal yang tersedia',1);f.dt.focus();return}
+  if(!nm){toast('Isi nama kamu',1);f.nm.focus();return}
+  if(wd.length<10||wd.length>15){toast('No. HP belum valid',1);f.hp.focus();return}
+  const b=$('#coBtn');sending=true;b.disabled=true;b.textContent='Mengirim…';
+  try{const res=await api({a:'order',items:lines.map(l=>({id:l.p.id,qty:l.q})),name:nm,phone:hp,delivery:d.name,address:ad,date:dt,note:nt});
+    if(!res||!res.ok){toast(res&&res.error||'Pesanan gagal dikirim',1);if(res&&res.id){const p=pById(res.id);if(p)p.left=res.left;renderCart();renderCat()}return}
+    ls.set('lk-me',{nm,hp,dv:d.name,ad});
+    const items=res.items||lines.map(l=>({name:l.p.name,qty:l.q,price:l.p.price}));
+    $('#dCode').textContent='#'+res.code;
+    $('#dSum').innerHTML=items.map(x=>`<div><b>${esc(x.qty)}× ${esc(x.name)}</b> · ${rp(x.qty*x.price)}</div>`).join('')+`<div><b>Total ${rp(res.total)}</b></div><div>${esc(d.name)}${ad?': '+esc(ad):''}</div>${dt?`<div>Tanggal: ${esc(fdate(dt))}</div>`:''}<div>Atas nama: ${esc(nm)} (${esc(hp)})</div>`;
+    $('#dPay').hidden=!store.payment;$('#dPay').textContent=store.payment?'Pembayaran:\n'+store.payment:'';
+    const w=waNum(store.wa);
+    if(w){const txt=`Halo ${store.name}, saya mau pesan (kode #${res.code}):\n`+items.map(x=>`- ${x.qty}x ${x.name} = ${rp(x.qty*x.price)}`).join('\n')+`\nTotal: ${rp(res.total)}\n\nNama: ${nm}\nHP: ${hp}\n${d.name}${ad?': '+ad:''}`+(dt?`\nTanggal: ${fdate(dt)}`:'')+(nt?`\nCatatan: ${nt}`:'');
+      $('#dWa').href='https://wa.me/'+w+'?text='+encodeURIComponent(txt);$('#dWa').hidden=false;$('#dWaT').textContent='Pesanan sudah tercatat. Ketuk tombol di atas untuk mengirim daftar pesananmu ke WhatsApp penjual.'+(DEMO?' (Di toko contoh, nomor WA-nya fiktif.)':'')+''}
+    else{$('#dWa').hidden=true;$('#dWaT').textContent='Penjual akan menghubungi kamu.'}
+    cart={};saveCart();f.nt.value='';$('#coSec').hidden=true;$('#doneSec').hidden=false;renderCart();scrollTo(0,0);loadShop()}
+  catch(err){toast('Pesanan gagal dikirim. Periksa koneksi, lalu coba lagi.',1)}
+  finally{sending=false;b.disabled=false;renderCart()}}
+
+/* ================= KELOLA ================= */
+let A={notOwner:'',data:null,tab:'ord',of:'baru',edit:null,editImg:'',logo:'',inited:false};
+function initAdmin(){
+  if(!A.inited){A.inited=true;
+    loadGis().catch(()=>{});
+    $('#loginBtn').onclick=async()=>{const b=$('#loginBtn');b.disabled=true;A.notOwner='';try{await signIn();renderAdmin();await loadAdmin()}catch(e){if(!/cfg|gis|scope/.test(e.message))toast('Masuk dengan Google dibatalkan.',1)}finally{b.disabled=false}};
+    $('#aOut').onclick=()=>{signOut();A.data=null;renderAdmin()};
+    $('#aRefresh').onclick=()=>loadAdmin(true);
+    $$('.atabs button').forEach(b=>b.onclick=()=>{A.tab=b.dataset.t;renderAdmin()});
+    $('#oF').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;A.of=b.dataset.f;renderOrders()});
+    $('#olist').addEventListener('click',async e=>{const b=e.target.closest('[data-st]');if(!b)return;
+      if(b.dataset.st==='batal'&&!b.dataset.arm){b.dataset.arm=1;b.textContent='Yakin batalkan?';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='Batalkan'}},3000);return}
+      b.disabled=true;const r=await adm({op:'setStatus',code:b.dataset.c,status:b.dataset.st});if(r){const o=A.data.orders.find(x=>x.code===b.dataset.c);if(o)o.status=b.dataset.st;renderOrders();toast('Status diperbarui');loadAdmin()}else b.disabled=false});
+    $('#pNew').onclick=()=>openEdit(null);$('#peCancel').onclick=()=>{$('#pEdit').hidden=true};
+    $('#plist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id;const p=A.data.products.find(x=>x.id===id);if(!p)return;
+      if(b.dataset.act==='edit')openEdit(p);
+      if(b.dataset.act==='toggle'){b.disabled=true;if(await adm({op:'saveProduct',product:{...p,show:!p.show}})){toast(p.show?'Produk disembunyikan':'Produk ditampilkan');await loadAdmin()}else b.disabled=false}
+      if(b.dataset.act==='del'){if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Yakin hapus?';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='Hapus'}},3000);return}
+        b.disabled=true;if(await adm({op:'deleteProduct',id})){toast('Produk dihapus');await loadAdmin()}}});
+    $('#peFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('#peImgS').textContent='Mengunggah foto…';$('#peSave').disabled=true;
+      const u=await uploadImg(f,1000);$('#peSave').disabled=false;if(u){A.editImg=u;showEditImg();$('#peImgS').textContent='Foto tersimpan.'}else $('#peImgS').textContent='Foto gagal diunggah.'});
+    $('#peNoImg').onclick=()=>{A.editImg='';showEditImg()};
+    $('#peForm').addEventListener('submit',saveProduct);
+    $('#shCopy').onclick=()=>copy(shopLink(TOKO));
+    $('#shQr').onclick=showQr;
+    $('#dAdd').onclick=()=>{addDl('',false);};
+    $('#dList').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b)b.parentElement.remove()});
+    $('#sLogoF').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;toast('Mengunggah logo…');const u=await uploadImg(f,400);if(u){A.logo=u;showLogo();toast('Logo siap. Klik Simpan pengaturan.')}});
+    $('#sLogoX').onclick=()=>{A.logo='';showLogo()};
+    $('#sForm').addEventListener('submit',saveSettings);
+  }
+  if(DEMO&&!tokOk()){gTok={t:'demo-token',exp:Date.now()+3.6e6};saveTok()}
+  renderAdmin();if(tokOk()&&!A.data)loadAdmin()}
+async function adm(body){
+  if(!tokOk()){renderAdmin();return null}
+  try{const r=await api({a:'admin',token:gTok.t,...body});
+    if(!r.ok){if(r.auth){signOut();A.data=null;toast('Sesi Google berakhir. Silakan masuk lagi.',1);renderAdmin()}
+      else if(r.code==='NOT_OWNER'){signOut();A.data=null;A.notOwner='Akun Google tadi bukan pemilik toko ini. Masuk dengan akun yang dipakai saat membuat toko.';renderAdmin()}
+      else toast(r.error||'Gagal',1);return null}
+    return r}
+  catch(e){toast('Gagal terhubung ke toko. Periksa koneksi.',1);return null}}
+async function loadAdmin(manual){const r=await adm({op:'data'});if(!r)return;A.data=r;applyTheme(r.settings.accent);renderAdmin();if(manual)toast('Data terbaru dimuat')}
+function renderAdmin(){
+  const on=tokOk();$('#aLogin').hidden=on;$('#aMain').hidden=!on;if(!on){$('#aLoginNote').textContent=A.notOwner||'Masuk dengan akun Google pemilik toko.';return}
+  $$('.atabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===A.tab));
+  $('#tOrd').hidden=A.tab!=='ord';$('#tPrd').hidden=A.tab!=='prd';$('#tSet').hidden=A.tab!=='set';
+  if(!A.data){$('#aName').textContent='Memuat…';return}
+  $('#aName').textContent=A.data.settings.name||'Toko';
+  const nNew=A.data.orders.filter(o=>o.status==='baru').length;$('#nNew').textContent=nNew?'('+nNew+')':'';
+  renderOrders();renderProducts();if(A.tab==='set')renderSettings()}
+function renderOrders(){const os=A.data.orders,today=ymd(new Date());
+  const cnt=s=>os.filter(o=>o.status===s).length;const omz=os.filter(o=>o.status==='selesai').reduce((a,o)=>a+o.total,0);
+  const todayN=os.filter(o=>o.status!=='batal'&&ymd(new Date(o.at))===today).length;
+  $('#kpi').innerHTML=`<div><b>${cnt('baru')}</b><span>Pesanan baru</span></div><div><b>${cnt('diproses')}</b><span>Diproses</span></div><div><b>${todayN}</b><span>Masuk hari ini</span></div><div><b style="font-size:17px;white-space:nowrap">${rp(omz)}</b><span>Penjualan selesai</span></div>`;
+  $$('#oF button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===A.of));
+  const list=os.filter(o=>A.of==='all'||o.status===A.of);
+  const lab={baru:'Baru',diproses:'Diproses',selesai:'Selesai',batal:'Batal'};
+  $('#olist').innerHTML=list.map(o=>{const ph=String(o.phone||'').replace(/^'/,'');const w=waNum(ph);
+    const msg=`Halo ${o.name}, pesanan kamu #${o.code} di ${A.data.settings.name} `;
+    const btn=(st,t)=>o.status===st?'':`<button class="ghost${st==='batal'?' del':''}" data-st="${st}" data-c="${esc(o.code)}">${t}</button>`;
+    return `<li class="ord ${esc(o.status)}"><div class="oh"><b>${esc(o.name)}</b><span class="tag ${esc(o.status)}">${esc(lab[o.status]||o.status)}</span><time>#${esc(o.code)} · ${esc(ftime(o.at))}</time></div>
+    <div class="oi">${(o.items||[]).map(i=>`${esc(i.qty)}× ${esc(i.name)}`).join(' · ')} · <b>${rp(o.total)}</b></div>
+    <div class="om"><span>${esc(o.delivery)}${o.address?': '+esc(o.address):''}</span>${o.date?`<span>Tanggal: <b>${esc(fdate(o.date))}</b></span>`:''}${o.note?`<span class="mut">Catatan: ${esc(o.note)}</span>`:''}</div>
+    <div class="oa">${w?`<a class="ghost" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(msg)}">Chat ${esc(ph)}</a>`:''}${btn('diproses','Proses')}${btn('selesai','Selesai')}${o.status==='batal'?btn('baru','Aktifkan lagi'):btn('batal','Batalkan')}</div></li>`}).join('')||'<li class="mut">Tidak ada pesanan di sini.</li>'}
+function renderProducts(){const ps=A.data.products;
+  $('#pCount').textContent=ps.length+' produk';$('#catList').innerHTML=[...new Set(ps.map(p=>p.cat).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('');
+  $('#plist').innerHTML=ps.map(p=>{const u=imgOk(p.image);return `<div class="pr2${p.show?'':' hid'}"><div class="th">${u?`<img src="${esc(u)}" alt="">`:esc(String(p.name).charAt(0).toUpperCase())}</div>
+    <div><b>${esc(p.name)}</b><div class="m">${rp(p.price)} · ${p.stock===''?'stok tidak dibatasi':`sisa ${esc(p.left)} dari ${esc(p.stock)}`} · terjual ${esc(p.sold)}${p.show?'':' · disembunyikan'}</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="ghost" data-act="edit" data-id="${esc(p.id)}">Ubah</button><button class="ghost" data-act="toggle" data-id="${esc(p.id)}">${p.show?'Sembunyikan':'Tampilkan'}</button><button class="ghost del" data-act="del" data-id="${esc(p.id)}">Hapus</button></div></div>`}).join('')||'<p class="mut">Belum ada produk. Klik "Tambah produk".</p>'}
+function openEdit(p){A.edit=p;A.editImg=p?p.image||'':'';const f=$('#peForm');f.reset();
+  $('#peTitle').textContent=p?'Ubah produk':'Produk baru';
+  if(p){f.name.value=p.name;f.price.value=p.price;f.priceOld.value=p.priceOld||'';f.stock.value=p.stock===''?'':p.left;f.unit.value=p.unit||'';f.cat.value=p.cat||'';f.badge.value=p.badge||'';f.desc.value=p.desc||'';f.show.checked=p.show}
+  $('#peStockH').textContent=p&&p.sold?`Isi sisa stok saat ini. Sudah terjual ${p.sold}.`:'Kosongkan kalau stok tidak dibatasi.';
+  showEditImg();$('#peImgS').textContent='Foto disimpan di Google Drive-mu.';$('#pEdit').hidden=false;$('#pEdit').scrollIntoView({behavior:'smooth',block:'start'})}
+function showEditImg(){const u=imgOk(A.editImg);$('#peImg').innerHTML=u?`<img src="${esc(u)}" alt="">`:'Belum ada foto';$('#peNoImg').hidden=!u}
+async function saveProduct(e){e.preventDefault();const f=e.target,p=A.edit;
+  if(!f.name.value.trim()){toast('Nama produk wajib diisi',1);return}if(f.price.value===''){toast('Harga wajib diisi',1);return}
+  const left=f.stock.value===''?'':Math.max(0,Math.floor(+f.stock.value));
+  const product={id:p?p.id:'',name:f.name.value.trim(),price:+f.price.value||0,priceOld:+f.priceOld.value||0,stock:left===''?'':left+(p?p.sold:0),unit:f.unit.value.trim()||'pcs',cat:f.cat.value.trim(),badge:f.badge.value,desc:f.desc.value.trim(),image:A.editImg,show:f.show.checked};
+  $('#peSave').disabled=true;const r=await adm({op:'saveProduct',product});$('#peSave').disabled=false;
+  if(r){toast(p?'Produk diperbarui':'Produk ditambahkan');$('#pEdit').hidden=true;await loadAdmin();loadShop()}}
+async function uploadImg(file,max){
+  try{let blob=file;try{const bm=await createImageBitmap(file);const s=Math.min(1,max/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);
+      c.getContext('2d').drawImage(bm,0,0,c.width,c.height);blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.84))||file}catch(x){}
+    if(blob.size>6e6){toast('Foto terlalu besar',1);return''}
+    if(DEMO)return await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result));fr.onerror=rej;fr.readAsDataURL(blob)});
+    const name=(file.name||'foto').replace(/\.[^.]+$/,'')+'.jpg';
+    try{return await driveUpload(blob,name,A.data&&A.data.folderId)}
+    catch(e){if(e.message==='auth'||e.message==='scope')throw e;
+      const folder=await driveFolder('Foto Toko '+((A.data&&A.data.settings.name)||'')+' ('+APPNAME+')');
+      if(await adm({op:'setFolder',folderId:folder})&&A.data)A.data.folderId=folder;
+      return await driveUpload(blob,name,folder)}}
+  catch(e){if(e.message==='scope'){showScopeHelp();renderAdmin()}else if(e.message==='auth'){toast('Sesi Google berakhir. Silakan masuk lagi.',1);renderAdmin()}else toast('Foto gagal diunggah',1);return''}}
+const COLORS=['#1d2b5c','#e8603f','#f39a5e','#5a74c4','#d9708a','#3f9a7c','#8a63c4','#c9473f','#222222'];
+function renderSettings(){const s=A.data.settings,f=$('#sForm');if(f.dataset.ld==='1')return;f.dataset.ld='1';
+  f.name.value=s.name||'';f.wa.value=s.wa||'';f.tagline.value=s.tagline||'';f.payment.value=s.payment||'';f.useDate.checked=!!s.useDate;f.minDays.value=String(s.minDays||0);
+  if(![...f.minDays.options].some(o=>o.value===String(s.minDays)))f.minDays.add(new Option(s.minDays+' hari lagi',String(s.minDays)));f.minDays.value=String(s.minDays||0);
+  f.open.checked=!!s.open;f.showBuyers.checked=!!s.showBuyers;f.emailNotif.checked=!!s.emailNotif;A.logo=s.logo||'';showLogo();A.accent=s.accent||'#e5332a';drawColors();
+  $('#dList').innerHTML='';String(s.delivery||'').split('|').map(x=>x.trim()).filter(Boolean).forEach(x=>addDl(x.replace(/\*+$/,'').trim(),/\*$/.test(x)));
+  const link=shopLink(TOKO);$('#shLink').textContent=link;$('#shLink').href=link;$('#shWa').href='https://wa.me/?text='+encodeURIComponent(`Belanja di ${s.name||'toko kami'} sekarang bisa online: ${link}`);
+  const su=httpsUrl(A.data.sheetUrl);$('#shSheet').hidden=!su;if(su)$('#shSheet').href=su}
+function drawColors(){$('#colors').innerHTML=COLORS.map(c=>`<button type="button" data-col="${c}" style="background:${c}${c===A.accent?';box-shadow:0 0 0 3px var(--ink)':''}" aria-label="Warna ${c}"></button>`).join('')+`<input type="color" value="${esc(A.accent)}" aria-label="Warna lain">`;
+  $$('#colors [data-col]').forEach(b=>b.onclick=()=>{A.accent=b.dataset.col;applyTheme(A.accent);drawColors()});$('#colors input').oninput=e=>{A.accent=e.target.value;applyTheme(A.accent)}}
+function addDl(name,addr){const d=document.createElement('div');d.innerHTML=`<input type="text" maxlength="40" placeholder="Contoh: Antar ke alamat" aria-label="Nama pilihan pengiriman"><label class="chk" style="font-size:13px"><input type="checkbox"> alamat</label><button type="button" class="ghost del" data-x aria-label="Hapus pilihan">×</button>`;
+  d.querySelector('input[type=text]').value=name;d.querySelector('input[type=checkbox]').checked=addr;$('#dList').append(d)}
+function showLogo(){const u=imgOk(A.logo);$('#sLogoP').innerHTML=u?`<img src="${esc(u)}" alt="">`:'Logo';$('#sLogoX').hidden=!u}
+async function saveSettings(e){e.preventDefault();const f=e.target;
+  const dl=$$('#dList > div').map(d=>{const n=d.querySelector('input[type=text]').value.replace(/[|*]/g,'').trim();return n?n+(d.querySelector('input[type=checkbox]').checked?'*':''):''}).filter(Boolean);
+  if(!dl.length){toast('Isi minimal satu cara pengiriman',1);return}
+  const settings={name:f.name.value.trim(),wa:f.wa.value.trim(),tagline:f.tagline.value.trim(),accent:A.accent,logo:A.logo,payment:f.payment.value.trim(),delivery:dl.join('|'),useDate:f.useDate.checked,minDays:+f.minDays.value,open:f.open.checked,showBuyers:f.showBuyers.checked,emailNotif:f.emailNotif.checked};
+  if(settings.wa&&waNum(settings.wa).length<10){toast('No. WhatsApp belum valid',1);return}
+  $('#sSave').disabled=true;const r=await adm({op:'saveSettings',settings});$('#sSave').disabled=false;
+  if(r){toast('Pengaturan disimpan');f.dataset.ld='';await loadAdmin();loadShop()}}
+let qrLib=null;
+async function showQr(){const box=$('#qr');if(box.innerHTML){box.innerHTML='';return}
+  try{if(!qrLib)qrLib=await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';s.onload=()=>res(window.qrcode);s.onerror=rej;document.head.append(s)});
+    const q=qrLib(0,'M');q.addData(shopLink(TOKO));q.make();box.innerHTML=q.createSvgTag({cellSize:4,margin:2})+'<p class="hint" style="margin:6px 0 0">Screenshot QR ini untuk dicetak di meja kasir atau kemasan.</p>'}
+  catch(e){toast('QR tidak bisa dibuat. Periksa koneksi.',1)}}
+
+/* ---------- mulai ---------- */
+if(VALID)initShop();
+else{initLanding();if(TOKO)toast('Link toko tidak valid',1)}
+if(!DEMO&&!SERVER&&!APP.preview)console.warn('DagangYuk: isi window.LAPAK.server, clientId dan serverEmail di index.html');
+}
+</script>
+</body></html>
