@@ -67,8 +67,9 @@ form.f{display:grid;gap:14px}
 .phone .ph{padding:14px 14px 10px;border-bottom:2px solid #e5332a;font-weight:800;font-size:15px}
 .phone .ph small{display:block;font-weight:500;color:#888;font-size:11px}
 .phone .tl{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr}
-.phone .tl div{padding:10px;font-size:11px;font-weight:700;display:flex;flex-direction:column;justify-content:flex-end}
+.phone .tl div{padding:6px 6px 8px;min-height:0;font-size:11px;font-weight:700;display:flex;flex-direction:column;justify-content:flex-end}
 .phone .tl b{color:#e5332a;font-size:15px}
+.phone .tl img{width:100%;flex:1;min-height:0;object-fit:cover;border-radius:10px;margin-bottom:6px;display:block}
 .lsec{padding:clamp(28px,5vw,56px) 0}
 .lsec h2{font-size:clamp(24px,3.6vw,34px);font-weight:800;margin-bottom:18px}
 .feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
@@ -97,7 +98,7 @@ form.f{display:grid;gap:14px}
       <div class="acts"><a class="btn" href="#buat">Buat toko gratis</a><a class="ghost" href="?toko=demo">Lihat contoh toko</a></div>
     </div>
     <div class="phone" aria-hidden="true"><div class="ph">Warung Bu Tini<small>Pesan mudah, langsung ke WhatsApp</small></div>
-      <div class="tl"><div style="background:#ebe4da">Keripik singkong<b>Rp12.000</b></div><div style="background:#f4f4f4"></div><div style="background:#fff"></div><div style="background:#c9d4d7">Sambal roa<b>Rp35.000</b></div><div style="background:#4a5258;color:#fff">Kue kering<b style="color:#ff6a60">Rp55.000</b></div><div style="background:#e5dacb"></div></div></div>
+      <div class="tl"><div><img src="img/contoh-keripik.jpg" alt="Keripik balado" loading="lazy">Keripik balado<b>Rp12.000</b></div><div><img src="img/contoh-sambal.jpg" alt="Sambal roa" loading="lazy">Sambal roa<b>Rp35.000</b></div><div><img src="img/contoh-nastar.jpg" alt="Kue nastar" loading="lazy">Kue nastar<b>Rp55.000</b></div><div><img src="img/contoh-rempeyek.jpg" alt="Rempeyek" loading="lazy">Rempeyek<b>Rp15.000</b></div><div><img src="img/contoh-kopi.jpg" alt="Kopi bubuk" loading="lazy">Kopi bubuk<b>Rp28.000</b></div><div><img src="img/contoh-madu.jpg" alt="Madu hutan" loading="lazy">Madu hutan<b>Rp65.000</b></div></div></div>
   </div></section>
   <section class="lsec"><div class="wrap">
     <p class="kick c">Dibuat dengan cinta</p><h2 class="c">Yang kamu dapat</h2>
@@ -563,10 +564,10 @@ const mock=(()=>{
   const now=Date.now();
   const db={settings:{name:'Warung Bu Tini',tagline:'Camilan rumahan, pesan mudah lewat WhatsApp',wa:'080000000000',accent:'#1d2b5c',logo:'',payment:'Transfer BCA 1234567890 a.n. Tini\nQRIS dan bayar di tempat juga bisa.',delivery:'Ambil di warung|Antar sekitar Depok*|Kirim ekspedisi*',useDate:true,minDays:1,open:true,showBuyers:true,emailNotif:true},pin:'1234',
     products:[
-      {id:'P1',name:'Keripik singkong balado',cat:'Keripik',price:12000,priceOld:15000,stock:30,unit:'bungkus',badge:'sale',desc:'Singkong pilihan, bumbu balado pedas manis. 200 g.',image:'',show:true},
-      {id:'P2',name:'Sambal roa asli Manado',cat:'Sambal',price:35000,priceOld:0,stock:12,unit:'botol',badge:'laris',desc:'Ikan roa asap, cabai rawit, tanpa pengawet. 150 ml.',image:'',show:true},
-      {id:'P3',name:'Kue nastar keju',cat:'Kue kering',price:55000,priceOld:0,stock:'',unit:'toples',badge:'new',desc:'Selai nanas homemade, keju edam. Toples 500 g.',image:'',show:true},
-      {id:'P4',name:'Rempeyek kacang',cat:'Keripik',price:15000,priceOld:0,stock:0,unit:'bungkus',badge:'',desc:'Renyah, kacang tanah melimpah.',image:'',show:true}],
+      {id:'P1',name:'Keripik singkong balado',cat:'Keripik',price:12000,priceOld:15000,stock:30,unit:'bungkus',badge:'sale',desc:'Singkong pilihan, bumbu balado pedas manis. 200 g.',image:'img/contoh-keripik.jpg',show:true},
+      {id:'P2',name:'Sambal roa asli Manado',cat:'Sambal',price:35000,priceOld:0,stock:12,unit:'botol',badge:'laris',desc:'Ikan roa asap, cabai rawit, tanpa pengawet. 150 ml.',image:'img/contoh-sambal.jpg',show:true},
+      {id:'P3',name:'Kue nastar keju',cat:'Kue kering',price:55000,priceOld:0,stock:'',unit:'toples',badge:'new',desc:'Selai nanas homemade, keju edam. Toples 500 g.',image:'img/contoh-nastar.jpg',show:true},
+      {id:'P4',name:'Rempeyek kacang',cat:'Keripik',price:15000,priceOld:0,stock:0,unit:'bungkus',badge:'',desc:'Renyah, kacang tanah melimpah.',image:'img/contoh-rempeyek.jpg',show:true}],
     orders:[{code:'A1B2C3',at:now-3.6e6,name:'Rina',phone:'081234567890',delivery:'Antar sekitar Depok',address:'Jl. Margonda 12',date:addDays(1),note:'',status:'baru',items:[{id:'P1',name:'Keripik singkong balado',qty:2,price:12000}]},
       {code:'D4E5F6',at:now-8.6e7,name:'Budi',phone:'085711112222',delivery:'Ambil di warung',address:'',date:addDays(0),note:'Jam 4 sore',status:'selesai',items:[{id:'P2',name:'Sambal roa asli Manado',qty:1,price:35000}]}]};
   const sold=()=>{const m={};db.orders.forEach(o=>{if(o.status!=='batal')o.items.forEach(i=>m[i.id]=(m[i.id]||0)+i.qty)});return m};
