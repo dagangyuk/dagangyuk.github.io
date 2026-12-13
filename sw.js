@@ -1,5 +1,5 @@
 /* DagangYuk service worker: halaman tetap terbuka saat sinyal lemah. */
-const VERSION = 'dagangyuk-v25';
+const VERSION = 'dagangyuk-v27';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
