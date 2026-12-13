@@ -304,7 +304,8 @@ form.f{display:grid;gap:14px}
           <label>No. HP / WhatsApp *<input name="hp" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="08xxxxxxxxxx"></label></div>
         <label>Catatan (opsional)<textarea name="nt" rows="2" maxlength="300"></textarea></label>
         <button class="btn full" id="coBtn">Kirim pesanan</button>
-        <p class="hint" style="margin:0">No. HP, alamat dan catatan hanya terlihat oleh penjual.</p>
+        <input type="text" name="web" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+        <p class="hint" style="margin:0">No. HP, alamat dan catatan hanya terlihat oleh penjual.<span id="coBuyerNote" hidden> Namamu tampil disamarkan di daftar pemesan toko (contoh: R**a).</span></p>
       </form>
     </section>
     <section class="sec card done" id="doneSec" hidden>
@@ -420,7 +421,6 @@ form.f{display:grid;gap:14px}
           <label>Tanggal paling cepat<select name="minDays"><option value="0">Hari ini</option><option value="1">Besok</option><option value="2">2 hari lagi</option><option value="3">3 hari lagi</option><option value="7">Seminggu lagi</option></select></label>
           <label class="chk"><input type="checkbox" name="open"> Toko buka (pembeli bisa memesan)</label>
           <label class="chk"><input type="checkbox" name="showBuyers"> Tampilkan daftar pemesan di toko</label>
-          <label class="chk"><input type="checkbox" name="emailNotif"> Kirim email ke saya setiap ada pesanan</label>
           <button class="btn" id="sSave">Simpan pengaturan</button>
         </form></div>
     </section>
@@ -592,7 +592,7 @@ if(!TOKO&&standalone){const last=ls.get('lk-last','');if(/^\?toko=[a-z0-9-]+(#ad
 /* ---------- mode contoh: server tiruan di dalam halaman ---------- */
 const mock=(()=>{
   const now=Date.now();
-  const db={settings:{name:'Warung Bu Tini',tagline:'Camilan rumahan, pesan mudah lewat WhatsApp',wa:'080000000000',accent:'#1d2b5c',logo:'',payment:'Transfer BCA 1234567890 a.n. Tini\nQRIS dan bayar di tempat juga bisa.',delivery:'Ambil di warung|Antar sekitar Depok*|Kirim ekspedisi*',useDate:true,minDays:1,open:true,showBuyers:true,emailNotif:true},pin:'1234',
+  const db={settings:{name:'Warung Bu Tini',tagline:'Camilan rumahan, pesan mudah lewat WhatsApp',wa:'080000000000',accent:'#1d2b5c',logo:'',payment:'Transfer BCA 1234567890 a.n. Tini\nQRIS dan bayar di tempat juga bisa.',delivery:'Ambil di warung|Antar sekitar Depok*|Kirim ekspedisi*',useDate:true,minDays:1,open:true,showBuyers:true},pin:'1234',
     products:[
       {id:'P1',name:'Keripik singkong balado',cat:'Keripik',price:12000,priceOld:15000,stock:150,unit:'bungkus',badge:'sale',desc:'Singkong pilihan, bumbu balado pedas manis. 200 g.',image:'img/contoh-keripik.jpg',show:true},
       {id:'P2',name:'Sambal roa asli Manado',cat:'Sambal',price:35000,priceOld:0,stock:90,unit:'botol',badge:'laris',desc:'Ikan roa asap, cabai rawit, tanpa pengawet. 150 ml.',image:'img/contoh-sambal.jpg',show:true},
@@ -612,7 +612,7 @@ const mock=(()=>{
   const pub=(p,m)=>({id:p.id,name:p.name,cat:p.cat,price:p.price,priceOld:p.priceOld,unit:p.unit,badge:p.badge,desc:p.desc,image:p.image,left:left(p,m)});
   const total=o=>o.items.reduce((a,i)=>a+i.qty*i.price,0);
   return async b=>{await new Promise(r=>setTimeout(r,250));const m=sold();
-    if(b.a==='shop')return{ok:true,store:store(),products:db.products.filter(p=>p.show).map(p=>pub(p,m)),buyers:db.settings.showBuyers?db.orders.filter(o=>o.status!=='batal').sort((a,b)=>b.at-a.at).slice(0,5).map(o=>({name:o.name,items:o.items.map(i=>i.qty+'× '+i.name).join(', '),at:o.at,done:o.status==='selesai'})):[]};
+    if(b.a==='shop')return{ok:true,store:store(),products:db.products.filter(p=>p.show).map(p=>pub(p,m)),buyers:db.settings.showBuyers?db.orders.filter(o=>o.status!=='batal').sort((a,b)=>b.at-a.at).slice(0,5).map(o=>({name:maskName(o.name),items:o.items.map(i=>i.qty+'× '+i.name).join(', '),at:o.at,done:o.status==='selesai'})):[]};
     if(b.a==='order'){const st=store();if(!st.open)return{ok:false,error:'Toko sedang tutup'};const items=[];
       for(const it of b.items){const p=db.products.find(x=>x.id===it.id);if(!p)return{ok:false,error:'Ada produk yang sudah tidak tersedia'};const l=left(p,m);if(l!==null&&it.qty>l)return{ok:false,error:l?`Stok ${p.name} tinggal ${l}`:`${p.name} sudah habis`,id:p.id,left:l};items.push({id:p.id,name:p.name,qty:it.qty,price:p.price})}
       const code=Math.random().toString(36).slice(2,8).toUpperCase();const o={code,at:Date.now(),name:b.name,phone:b.phone,delivery:b.delivery,address:b.address,date:b.date,note:b.note,status:'baru',items};db.orders.push(o);return{ok:true,code,total:total(o),items}}
@@ -628,6 +628,7 @@ const mock=(()=>{
     if(b.op==='saveSettings'){Object.assign(db.settings,b.settings);return{ok:true}}
     return{ok:false,error:'Aksi tidak dikenal'}}
 })();
+const maskName=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(w=>w.length<=1?w:w.length===2?w[0]+'*':w[0]+'*'.repeat(Math.min(w.length-2,4))+w[w.length-1]).join(' ');
 const imgOk=u=>DEMO&&/^(data:image\/|img\/contoh-[a-z]+\.jpg$)/.test(String(u||''))?u:httpsUrl(u);
 
 async function api(body){
@@ -759,7 +760,7 @@ function renderCat(){
     ${p.desc?`<p class="ds">${esc(p.desc)}</p>`:''}<span class="go">${l?'Pesan →':'Lihat →'}</span></div></a>`}).join('');
   if(loaded&&products.length&&!list.length){$('#grid').hidden=false;$('#grid').innerHTML='<p class="mut" style="padding:16px;margin:0">Tidak ada produk yang cocok.</p>'}}
 function renderBuyers(){
-  $('#buyers').hidden=!(store.showBuyers&&buyers.length);$('#bCount').textContent='';
+  $('#buyers').hidden=!(store.showBuyers&&buyers.length);$('#coBuyerNote').hidden=!store.showBuyers;$('#bCount').textContent='';
   $('#blist').innerHTML=buyers.slice(0,5).map(b=>`<li class="bi"><span class="av">${esc(String(b.name||'?').trim().charAt(0).toUpperCase())}</span><div><b>${esc(b.name)}${b.done?'<span class="ok">✓ selesai</span>':''}</b><span>${esc(b.items)}</span><time>${esc(ftime(b.at))}</time></div></li>`).join('')}
 
 function cartLines(){const out=[];let fix=false;
@@ -833,7 +834,7 @@ async function submitOrder(e){e.preventDefault();if(sending)return;const f=e.tar
   if(!nm){toast('Isi nama kamu',1);f.nm.focus();return}
   if(wd.length<10||wd.length>15){toast('No. HP belum valid',1);f.hp.focus();return}
   const b=$('#coBtn');sending=true;b.disabled=true;b.textContent='Mengirim…';
-  try{const res=await api({a:'order',items:lines.map(l=>({id:l.p.id,qty:l.q})),name:nm,phone:hp,delivery:d.name,address:ad,date:dt,note:nt});
+  try{const res=await api({a:'order',items:lines.map(l=>({id:l.p.id,qty:l.q})),name:nm,phone:hp,delivery:d.name,address:ad,date:dt,note:nt,web:f.web.value});
     if(!res||!res.ok){toast(res&&res.error||'Pesanan gagal dikirim',1);if(res&&res.id){const p=pById(res.id);if(p)p.left=res.left;renderCart();renderCat()}return}
     ls.set('lk-me',{nm,hp,dv:d.name,ad});
     const items=res.items||lines.map(l=>({name:l.p.name,qty:l.q,price:l.p.price}));
@@ -1040,7 +1041,7 @@ const COLORS=['#1d2b5c','#e8603f','#f39a5e','#5a74c4','#d9708a','#3f9a7c','#8a63
 function renderSettings(){const s=A.data.settings,f=$('#sForm');if(f.dataset.ld==='1')return;f.dataset.ld='1';
   f.name.value=s.name||'';f.wa.value=s.wa||'';f.tagline.value=s.tagline||'';f.payment.value=s.payment||'';f.useDate.checked=!!s.useDate;f.minDays.value=String(s.minDays||0);
   if(![...f.minDays.options].some(o=>o.value===String(s.minDays)))f.minDays.add(new Option(s.minDays+' hari lagi',String(s.minDays)));f.minDays.value=String(s.minDays||0);
-  f.open.checked=!!s.open;f.showBuyers.checked=!!s.showBuyers;f.emailNotif.checked=!!s.emailNotif;A.logo=s.logo||'';showLogo();A.accent=s.accent||'#e5332a';drawColors();
+  f.open.checked=!!s.open;f.showBuyers.checked=!!s.showBuyers;A.logo=s.logo||'';showLogo();A.accent=s.accent||'#e5332a';drawColors();
   $('#dList').innerHTML='';String(s.delivery||'').split('|').map(x=>x.trim()).filter(Boolean).forEach(x=>addDl(x.replace(/\*+$/,'').trim(),/\*$/.test(x)));
   const link=shopLink(TOKO);$('#shLink').textContent=link;$('#shLink').href=link;$('#shWa').href='https://wa.me/?text='+encodeURIComponent(`Belanja di ${s.name||'toko kami'} sekarang bisa online: ${link}`);
   const su=httpsUrl(A.data.sheetUrl);$('#shSheet').hidden=!su;if(su)$('#shSheet').href=su}
@@ -1052,7 +1053,7 @@ function showLogo(){const u=imgOk(A.logo);$('#sLogoP').innerHTML=u?`<img src="${
 async function saveSettings(e){e.preventDefault();const f=e.target;
   const dl=$$('#dList > div').map(d=>{const n=d.querySelector('input[type=text]').value.replace(/[|*]/g,'').trim();return n?n+(d.querySelector('input[type=checkbox]').checked?'*':''):''}).filter(Boolean);
   if(!dl.length){toast('Isi minimal satu cara pengiriman',1);return}
-  const settings={name:f.name.value.trim(),wa:f.wa.value.trim(),tagline:f.tagline.value.trim(),accent:A.accent,logo:A.logo,payment:f.payment.value.trim(),delivery:dl.join('|'),useDate:f.useDate.checked,minDays:+f.minDays.value,open:f.open.checked,showBuyers:f.showBuyers.checked,emailNotif:f.emailNotif.checked};
+  const settings={name:f.name.value.trim(),wa:f.wa.value.trim(),tagline:f.tagline.value.trim(),accent:A.accent,logo:A.logo,payment:f.payment.value.trim(),delivery:dl.join('|'),useDate:f.useDate.checked,minDays:+f.minDays.value,open:f.open.checked,showBuyers:f.showBuyers.checked};
   if(settings.wa&&waNum(settings.wa).length<10){toast('No. WhatsApp belum valid',1);return}
   $('#sSave').disabled=true;const r=await adm({op:'saveSettings',settings});$('#sSave').disabled=false;
   if(r){toast('Pengaturan disimpan');f.dataset.ld='';await loadAdmin();loadShop()}}
