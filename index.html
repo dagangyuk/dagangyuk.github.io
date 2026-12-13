@@ -683,7 +683,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('
 
 /* ================= LANDING ================= */
 function initLanding(){
-  $('#vLand').hidden=false;document.title=APPNAME+': toko online gratis untuk UMKM';loadGis().catch(()=>{});
+  $('#vLand').hidden=false;$('#made').hidden=false;document.title=APPNAME+': toko online gratis untuk UMKM';loadGis().catch(()=>{});
   const showMine=async()=>{
     $('#gStep').hidden=true;$('#gMine').hidden=false;$('#gMine').innerHTML='<p class="mut" style="margin:0">Memeriksa akun…</p>';
     try{const r=await api({a:'mine',token:gTok.t});
@@ -806,7 +806,7 @@ function route(){
   if(pm){const p=pById(decodeURIComponent(pm[1]));if(p){const same=sel&&sel.id===p.id&&!$('#vProd').hidden;sel=p;showView('prod');if(!same){fillProd(true);scrollTo(0,0)}return}if(!loaded){showView('cat');return}}
   if(h==='#keranjang'){const was=!$('#vCart').hidden;showView('cart');if(!was){$('#doneSec').hidden=true;fillCheckout();scrollTo(0,0)}renderCart();return}
   showView('cat')}
-function showView(v){$('#vShop').hidden=v==='adm';$('#vAdm').hidden=v!=='adm';$('#vCat').hidden=v!=='cat';$('#vProd').hidden=v!=='prod';$('#vCart').hidden=v!=='cart';renderCart();
+function showView(v){$('#vShop').hidden=v==='adm';$('#made').hidden=v!=='adm';$('#vAdm').hidden=v!=='adm';$('#vCat').hidden=v!=='cat';$('#vProd').hidden=v!=='prod';$('#vCart').hidden=v!=='cart';renderCart();
   ls.set('lk-last','?toko='+TOKO+(v==='adm'&&tokOk()?'#admin':''))}
 
 function initShop(){
