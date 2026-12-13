@@ -628,7 +628,7 @@ const mock=(()=>{
     if(b.op==='saveSettings'){Object.assign(db.settings,b.settings);return{ok:true}}
     return{ok:false,error:'Aksi tidak dikenal'}}
 })();
-const imgOk=u=>DEMO&&/^data:image\//.test(String(u||''))?u:httpsUrl(u);
+const imgOk=u=>DEMO&&/^(data:image\/|img\/contoh-[a-z]+\.jpg$)/.test(String(u||''))?u:httpsUrl(u);
 
 async function api(body){
   if(DEMO)return mock(body);
