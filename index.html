@@ -4,11 +4,11 @@
 <title>DagangYuk: toko online gratis untuk UMKM</title>
 <meta name="description" content="Buat toko online gratis untuk UMKM. Katalog produk, keranjang, pesanan langsung ke WhatsApp. Data tersimpan di Google Sheets milikmu sendiri.">
 <meta name="theme-color" content="#eef4fe">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest" id="mfLink">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="DagangYuk">
+<meta name="apple-mobile-web-app-title" content="DagangYuk" id="appleTitle">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Great+Vibes&display=swap" rel="stylesheet">
 <script>
@@ -176,6 +176,17 @@ form.f{display:grid;gap:14px}
 .cartb{position:relative;width:48px;height:48px;border-radius:50%;border:1.5px solid var(--line);background:var(--paper);display:grid;place-items:center;text-decoration:none}
 .cartb span{position:absolute;top:-4px;right:-4px;background:var(--acc);color:var(--on);font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:99px;display:grid;place-items:center;padding:0 5px}
 .inst{font-size:13px;padding:6px 12px;min-height:40px}
+.ipan{border:0;border-radius:16px;padding:0;width:min(440px,calc(100% - 24px));background:var(--paper);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.ipan::backdrop{background:rgba(15,20,40,.45)}
+.ipan .ib{padding:20px 20px 16px}
+.ipan h2{margin:0 0 6px;font-size:19px}
+.ipan p{margin:0 0 10px;color:var(--mut);font-size:14px;line-height:1.5}
+.ipan ol{margin:0 0 12px;padding-left:22px;font-size:15px;line-height:1.55}
+.ipan ol li{margin-bottom:6px}
+.ipan .tip{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--mut);margin:0 0 12px;line-height:1.5}
+.ipan .ia{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.ipan .ia a,.ipan .ia button{min-height:42px}
+.ipan .pri{background:var(--acc);color:var(--on);border-color:var(--acc)}
 #vCat{padding-block:16px 40px}
 .tools{display:flex;gap:8px;margin-bottom:10px}
 .tools input{flex:1;border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:10px 14px;font-size:16px;min-height:46px}
@@ -568,6 +579,11 @@ h1,h2,h3,.sname h1,.pd h2,.lhero h1,.lsec h2,.ahead h2{font-family:"Fraunces",Ge
 .lfoot a{color:var(--rose)}
 </style>
 <div class="toast" id="toast" hidden></div>
+<dialog class="ipan" id="instPan" aria-labelledby="instTtl"><div class="ib">
+  <h2 id="instTtl">Pasang di layar HP</h2>
+  <div id="instBody"></div>
+  <div class="ia"><button class="ghost" id="instCopy" type="button" hidden>Salin link</button><a class="ghost pri" id="instChrome" hidden>Buka di Chrome</a><button class="ghost" id="instClose" type="button">Tutup</button></div>
+</div></dialog>
 
 <script>
 {
@@ -687,9 +703,51 @@ async function driveUpload(blob,name,folder){
   return 'https://lh3.googleusercontent.com/d/'+f.id}
 
 /* ---------- pasang aplikasi (PWA) ---------- */
+// Tiap toko punya identitas aplikasi sendiri (manifest.webmanifest?toko=...), supaya satu HP bisa memasang beberapa toko.
+function setManifest(name){
+  if(!VALID)return;
+  const l=$('#mfLink');if(l)l.href='manifest.webmanifest?toko='+encodeURIComponent(TOKO)+(name?'&n='+encodeURIComponent(String(name).slice(0,40)):'');
+  const t=$('#appleTitle');if(t&&name)t.content=String(name).slice(0,30)}
+setManifest('');
+const UA=navigator.userAgent||'';
+const IOS=/iPhone|iPad|iPod/i.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1);
+const ANDROID=/Android/i.test(UA);
+const INAPP=/FBAN|FBAV|FB_IAB|FBIOS|Instagram|Threads|Barcelona|Line\/|musical_ly|TikTok|Bytedance|WhatsApp|Snapchat|Twitter|; wv\)/i.test(UA)||(IOS&&!/Safari\//.test(UA));
+const SAMSUNG=/SamsungBrowser/i.test(UA);
+const FIREFOX=/Firefox|FxiOS/i.test(UA);
+const MOBILE=IOS||ANDROID;
 let deferred=null;
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('#instBtn').hidden=false});
-$('#instBtn').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('#instBtn').hidden=true};
+function instShow(){$('#instBtn').hidden=standalone||!(deferred||MOBILE)}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;instShow()});
+addEventListener('appinstalled',()=>{deferred=null;$('#instBtn').hidden=true;toast('Aplikasi toko sudah dipasang di layar HP.')});
+instShow();
+const MENU3='<b>⋮</b> (titik tiga)';
+const IZIN='<div class="tip">Sudah muncul tulisan "ditambahkan" tapi ikonnya tidak ada? Di HP Xiaomi, Redmi, POCO, Oppo, Vivo, dan Realme, buka <b>Setelan → Aplikasi → Chrome → Izin lainnya</b>, nyalakan <b>Pintasan layar utama</b>, lalu ulangi.</div>';
+function instGuide(){
+  let h='',chrome=false,copy=false;
+  if(INAPP&&IOS){
+    h='<p>Link ini terbuka di dalam aplikasi lain (WhatsApp, Instagram, Facebook, atau sejenisnya), yang tidak bisa memasang ikon. Buka dulu di <b>Safari</b>.</p><ol><li>Ketuk <b>Salin link</b> di bawah.</li><li>Buka aplikasi <b>Safari</b>, tempel link di kolom alamat, lalu buka.</li><li>Di Safari, ketuk tombol <b>Bagikan</b> (kotak dengan panah ke atas), lalu pilih <b>Tambah ke Layar Utama</b>.</li></ol>';copy=true}
+  else if(INAPP){
+    h='<p>Link ini terbuka di dalam aplikasi lain (WhatsApp, Instagram, Facebook, TikTok, atau sejenisnya), yang tidak bisa memasang ikon. Buka dulu di <b>Chrome</b>.</p><ol><li>Ketuk <b>Buka di Chrome</b> di bawah. Kalau tidak bisa, ketuk '+MENU3+' di pojok kanan atas lalu pilih <b>Buka di browser</b>, atau salin link dan tempel di Chrome.</li><li>Di Chrome, ketuk lagi tombol <b>Pasang aplikasi</b>.</li></ol>';chrome=copy=true}
+  else if(IOS){
+    h='<ol><li>Ketuk tombol <b>Bagikan</b> (kotak dengan panah ke atas) di bawah atau atas layar Safari.</li><li>Gulir lalu pilih <b>Tambah ke Layar Utama</b>.</li><li>Ketuk <b>Tambah</b>.</li></ol>'+(/CriOS|EdgiOS|FxiOS/.test(UA)?'<div class="tip">Kalau pilihan itu tidak ada, buka link ini di aplikasi <b>Safari</b>.</div>':'');copy=/CriOS|EdgiOS|FxiOS/.test(UA)}
+  else if(SAMSUNG){
+    h='<ol><li>Ketuk tombol menu <b>☰</b> (tiga garis) di bawah layar.</li><li>Pilih <b>Tambahkan halaman ke</b>, lalu <b>Layar Awal</b>.</li></ol><div class="tip">Bisa juga lewat Chrome: buka link ini di Chrome, lalu ketuk <b>Pasang aplikasi</b>.</div>'}
+  else if(FIREFOX){
+    h='<ol><li>Ketuk '+MENU3+' di pojok layar.</li><li>Pilih <b>Instal</b> atau <b>Tambahkan ke layar utama</b>.</li></ol>'+IZIN}
+  else{
+    h='<ol><li>Ketuk '+MENU3+' di pojok kanan atas Chrome.</li><li>Pilih <b>Tambahkan ke layar utama</b> atau <b>Instal aplikasi</b>.</li><li>Ketuk <b>Instal</b> atau <b>Tambahkan</b>.</li></ol><div class="tip">Kalau toko ini sudah pernah dipasang, ikonnya sudah ada di layar HP. Cari ikon bernama toko ini.</div>'+IZIN}
+  $('#instBody').innerHTML=h;
+  $('#instCopy').hidden=!copy;
+  const c=$('#instChrome');c.hidden=!(chrome&&ANDROID);
+  if(!c.hidden)c.href='intent://'+location.host+location.pathname+location.search+'#Intent;scheme=https;package=com.android.chrome;end';
+  const d=$('#instPan');if(d.showModal)d.showModal();else d.setAttribute('open','')}
+$('#instClose').onclick=()=>{const d=$('#instPan');d.close?d.close():d.removeAttribute('open')};
+$('#instCopy').onclick=async()=>{const u=location.origin+location.pathname+location.search;
+  try{await navigator.clipboard.writeText(u);toast('Link disalin. Tempel di browser.')}catch(e){prompt('Salin link ini:',u)}};
+$('#instBtn').onclick=async()=>{
+  if(deferred){const e=deferred;deferred=null;e.prompt();const r=await e.userChoice.catch(()=>null);if(r&&r.outcome==='accepted')$('#instBtn').hidden=true;return}
+  instGuide()};
 if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
 /* ================= LANDING ================= */
@@ -753,6 +811,7 @@ async function loadShop(){
     $('#status').textContent='';applyTheme(store.accent);renderHead();renderCat();renderBuyers();renderCart();route()}
   catch(e){if(!loaded)$('#status').textContent=API?'Toko belum bisa dimuat. Periksa koneksi internet, lalu muat ulang. Kalau kamu pemilik toko, pastikan aplikasi web sudah diterapkan dengan akses "Siapa saja".':'Gagal memuat toko.'}}
 function renderHead(){
+  setManifest(store.name||'');
   $('#sName').textContent=store.name||'Toko';$('#sTag').textContent=store.tagline||'';document.title=(store.name||'Toko')+(store.tagline?': '+store.tagline:'');
   $('#aLoginName').textContent=store.name||'';
   const lg=imgOk(store.logo);$('#sLogo').hidden=!lg;$('#sIni').hidden=!!lg;if(lg)$('#sLogo').src=lg;$('#sIni').textContent=(store.name||'T').trim().charAt(0).toUpperCase();
